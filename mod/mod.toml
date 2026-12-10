@@ -2,9 +2,9 @@
 id = "erlo68/hyrule-hud-suite"
 name = "Hyrule HUD Suite"
 author = "PixelSage (original author)"
-version = "0.8.2"
+version = "0.8.3"
 license = "GPL-3.0-or-later"
-description = "Based on PixelSage's Hyrule HUD mods. Combines HUD of Time, Always-On Rupee Counter, Hyrule Armory, Hyrule Masquerade and Hyrule Magic. Native carousel and magic features use Longshot's equipment and magic APIs when available."
+description = "PixelSage's Hyrule HUD mods, ported to Longshot with independently configurable features. **HUD of Time** shows a 12- or 24-hour clock with a sun or moon. The **rupee counter** shows your balance and optional wallet capacity with wallet-tier icons. Each background starts at 60% opacity. **Armory** shows your equipped gear while idle. Hold D-pad Down and flick the right stick up for tunics, left for swords, right for shields, or down for arrows. Click R3 for fairy magic. Tap D-pad Down to equip the saved arrow. Armory lists unlocked gear, refreshes when Link changes age, and offers optional sword and shield unequip slots. **Masquerade** follows Happy Mask Shop progress. Hold D-pad Up for the animated mask carousel, use LT or RT to browse, and release Up to equip. **Infinite Magic** refills an acquired magic meter. Rebind controls and toggle features in Mod Settings. New installs start with 24-hour time and D-pad holds on. [Full controls and credits](https://github.com/erlo68/Hyrule-HUD-Suite#features)"
 sourceCode = "https://github.com/erlo68/Hyrule-HUD-Suite"
 api = "0.1"
 runtime = "js"
@@ -28,7 +28,7 @@ id = "time_format"
 type = "choice"
 label = "Time format"
 options = ["12 Hour", "24 Hour"]
-default = 0
+default = 1
 help = "Choose how HUD of Time formats the game's clock."
 
 [[settings]]
@@ -38,7 +38,7 @@ label = "HUD of Time background opacity"
 min = 0
 max = 100
 step = 1
-default = 100
+default = 60
 unit = "%"
 help = "Fade the clock's plate. At 0% only the sun or moon and time remain."
 
@@ -71,7 +71,7 @@ label = "Rupee counter background opacity"
 min = 0
 max = 100
 step = 1
-default = 100
+default = 60
 unit = "%"
 help = "Fade the rupee counter's plate. At 0% only the icon and count remain."
 
@@ -79,7 +79,7 @@ help = "Fade the rupee counter's plate. At 0% only the icon and count remain."
 id = "hyrule_armory"
 type = "toggle"
 label = "Show Armory while idle"
-default = false
+default = true
 help = "Show equipped gear, the last selected arrow and the last selected spell under the D-pad. Turn off to show Armory only while holding its button. Arrows and spells need inventory access."
 
 [[settings]]
@@ -107,7 +107,7 @@ help = "Show masks unlocked at the Happy Mask Shop in the carousel and its brows
 id = "carousel_hold_controls"
 type = "toggle"
 label = "Enable carousel hold controls"
-default = false
+default = true
 help = "Enable D-pad holds to browse and equip gear on supported Longshot builds."
 
 [[settings]]

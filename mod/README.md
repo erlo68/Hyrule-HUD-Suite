@@ -5,9 +5,9 @@ displays in one `.lsmod`. You can turn each display on or off in **Mods → Hyru
 
 | Project | In this release |
 | --- | --- |
-| [HUD of Time](https://github.com/pixel-sage-mods/hud-of-time) | Game clock with 12- and 24-hour formats, a sun or moon, and a background opacity slider. On by default. |
+| [HUD of Time](https://github.com/pixel-sage-mods/hud-of-time) | Game clock with 12- and 24-hour formats, a sun or moon, and a background opacity slider. Starts on in 24-hour format. |
 | [Always-On Rupee Counter](https://github.com/pixel-sage-mods/always-on-rupee-counter) | Current rupees and optional wallet limit, using the game's own rupee icons. Includes a background opacity slider and optional wallet upgrade colors. On by default. |
-| [Hyrule Armory](https://github.com/pixel-sage-mods/hyrule-armory) | Equipped gear and selected arrow and spell under the D-pad, with a carousel for each category. The idle display starts off. |
+| [Hyrule Armory](https://github.com/pixel-sage-mods/hyrule-armory) | Equipped gear and selected arrow and spell under the D-pad, with a carousel for each category. The idle display starts on. |
 | [Hyrule Masquerade](https://github.com/pixel-sage-mods/hyrule-masquerade) | D-pad mask carousel that follows Happy Mask Shop progress. |
 | [Hyrule Magic](https://github.com/pixel-sage-mods/hyrule-magic) | Infinite Magic with native refill. Starts off. |
 
@@ -15,7 +15,7 @@ The supported displays use Longshot's HUD layout. The clock stacks above the wal
 hide in the pause menu and return in the same order. The player can reposition the displays through **Mods → HUD layout**.
 The Armory idle display needs a Longshot build with `game.flags.text`.
 
-The clock and wallet background sliders range from 0% (icons and text only) to 100% (the original plate).
+The clock and wallet backgrounds start at 60% opacity. The sliders range from 0% (icons and text only) to 100% (the original plate).
 
 ## Permissions
 
@@ -30,7 +30,7 @@ Set shortcuts in the suite's settings or in **Mods → Keybinds**. Longshot mark
 the base controls. The suite leaves a conflicting key or chord inactive until you resolve the conflict. Each
 shortcut can still use its other binding. Ordinary controller shortcuts leave the buttons available to the game.
 
-Turn on **Enable carousel hold controls** in Hyrule HUD Suite's Mod Settings or under **Mods → Commands**.
+Carousel hold controls start enabled. Change **Enable carousel hold controls** in Hyrule HUD Suite's Mod Settings or under **Mods → Commands**.
 Use **Masquerade hold button** or **Armory hold button** to change the D-pad direction or turn that hold off.
 
 Turn off **Show Armory while idle** to hide the entire Armory display between holds. Tapping the Armory button
