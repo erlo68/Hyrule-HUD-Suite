@@ -1,0 +1,176 @@
+#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+id = "erlo68/hyrule-hud-suite"
+name = "Hyrule HUD Suite"
+author = "PixelSage (original author)"
+version = "0.8.2"
+license = "GPL-3.0-or-later"
+description = "Based on PixelSage's Hyrule HUD mods. Combines HUD of Time, Always-On Rupee Counter, Hyrule Armory, Hyrule Masquerade and Hyrule Magic. Native carousel and magic features use Longshot's equipment and magic APIs when available."
+sourceCode = "https://github.com/erlo68/Hyrule-HUD-Suite"
+api = "0.1"
+runtime = "js"
+multiplayer = "host"
+entry = "src/main.tsx"
+permissions = ["state.read", "ui.hud", "input.read", "input.write", "ui.window", "items.read", "state.write"]
+requires = ["game.state", "game.state.timeOfDay", "player.state", "player.state.rupees"]
+
+[game]
+builds = ["*"]
+
+[[settings]]
+id = "hud_of_time"
+type = "toggle"
+label = "HUD of Time"
+default = true
+help = "Show the game clock and the sun or moon on the HUD."
+
+[[settings]]
+id = "time_format"
+type = "choice"
+label = "Time format"
+options = ["12 Hour", "24 Hour"]
+default = 0
+help = "Choose how HUD of Time formats the game's clock."
+
+[[settings]]
+id = "time_background_opacity"
+type = "slider"
+label = "HUD of Time background opacity"
+min = 0
+max = 100
+step = 1
+default = 100
+unit = "%"
+help = "Fade the clock's plate. At 0% only the sun or moon and time remain."
+
+[[settings]]
+id = "rupee_counter"
+type = "toggle"
+label = "Always-On Rupee Counter"
+default = true
+help = "Show Link's wallet count whenever the gameplay HUD is visible."
+
+[[settings]]
+id = "rupee_format"
+type = "choice"
+label = "Rupee display"
+options = ["Current Only", "Current & Max"]
+default = 1
+help = "Choose whether to show the wallet capacity beside the current count."
+
+[[settings]]
+id = "wallet_colors"
+type = "toggle"
+label = "Wallet upgrade colors"
+default = true
+help = "Use the game's green, blue or red rupee icon based on wallet capacity. Off uses the standard green icon."
+
+[[settings]]
+id = "rupee_background_opacity"
+type = "slider"
+label = "Rupee counter background opacity"
+min = 0
+max = 100
+step = 1
+default = 100
+unit = "%"
+help = "Fade the rupee counter's plate. At 0% only the icon and count remain."
+
+[[settings]]
+id = "hyrule_armory"
+type = "toggle"
+label = "Show Armory while idle"
+default = false
+help = "Show equipped gear, the last selected arrow and the last selected spell under the D-pad. Turn off to show Armory only while holding its button. Arrows and spells need inventory access."
+
+[[settings]]
+id = "armory_carousel"
+type = "toggle"
+label = "Armory carousel"
+default = true
+help = "Enable the sword, armor, shield, arrow and fairy magic carousel and its browser."
+
+[[settings]]
+id = "armory_unequip_slots"
+type = "toggle"
+label = "Armory unequip slots"
+default = false
+help = "Add an Unequip card to the sword and shield stacks. Show the empty slot on the idle HUD when selected."
+
+[[settings]]
+id = "masquerade_carousel"
+type = "toggle"
+label = "Masquerade carousel"
+default = true
+help = "Show masks unlocked at the Happy Mask Shop in the carousel and its browser."
+
+[[settings]]
+id = "carousel_hold_controls"
+type = "toggle"
+label = "Enable carousel hold controls"
+default = false
+help = "Enable D-pad holds to browse and equip gear on supported Longshot builds."
+
+[[settings]]
+id = "infinite_magic"
+type = "toggle"
+label = "Infinite Magic"
+default = false
+help = "Refill Link's acquired magic meter during gameplay using the game's own refill."
+
+[[settings]]
+id = "mask_hold_button"
+type = "choice"
+label = "Masquerade hold button"
+options = ["Off", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right"]
+default = 1
+help = "Tap for the normal game action. Hold to see unlocked masks, use LT and RT to cycle carried masks, and release to equip on supported builds."
+
+[[settings]]
+id = "armory_hold_button"
+type = "choice"
+label = "Armory hold button"
+options = ["Off", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right"]
+default = 2
+help = "Hold and flick the right stick up for tunics, down for arrows, left for swords or right for shields. Click R3 for fairy magic."
+
+[[settings]]
+id = "equip_arrow_shortcut"
+type = "keybind"
+label = "Equip selected arrow"
+default = { pad = "dpadDown" }
+help = "Equip the last arrow type chosen in Armory while carousel controls are enabled. If this shares the Armory hold button, tap to equip and hold for the carousel."
+
+[[settings]]
+id = "clock_shortcut"
+type = "keybind"
+label = "Toggle HUD of Time"
+default = {}
+help = "Optional keyboard or controller shortcut. Duplicate suite bindings are inactive. Check Mods → Keybinds for other conflicts."
+
+[[settings]]
+id = "wallet_shortcut"
+type = "keybind"
+label = "Toggle rupee counter"
+default = {}
+help = "Optional keyboard or controller shortcut. Duplicate suite bindings are inactive. Check Mods → Keybinds for other conflicts."
+
+[[settings]]
+id = "armory_shortcut"
+type = "keybind"
+label = "Toggle Armory idle display"
+default = {}
+help = "Optional keyboard or controller shortcut. Duplicate suite bindings are inactive. Check Mods → Keybinds for other conflicts."
+
+[[settings]]
+id = "open_armory_carousel"
+type = "keybind"
+label = "Open Armory carousel"
+default = {}
+help = "Optional shortcut for opening the Armory browser. Check Mods → Keybinds for conflicts."
+
+[[settings]]
+id = "open_masquerade_carousel"
+type = "keybind"
+label = "Open Masquerade carousel"
+default = {}
+help = "Optional shortcut for browsing masks. Check Mods → Keybinds for conflicts."
