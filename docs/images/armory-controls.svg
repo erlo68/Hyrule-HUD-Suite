@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="534" viewBox="0 0 1160 534" role="img" aria-labelledby="title description">
+  <title id="title">Armory controls</title>
+  <desc id="description">Hold D-pad Down. Flick the right stick up for tunics, left for swords, right for shields, or down for arrows. Click R3 for fairy magic. Tap D-pad Down to equip the remembered arrow.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#1b2635"/>
+      <stop offset="1" stop-color="#101721"/>
+    </linearGradient>
+    <style>
+      .title { fill:#fff3dc; font:700 29px system-ui, sans-serif }
+      .label { fill:#fff3dc; font:650 23px system-ui, sans-serif }
+      .body { fill:#c4cbd2; font:17px system-ui, sans-serif }
+      .tag { fill:#efbe6e; font:700 14px system-ui, sans-serif; letter-spacing:2px }
+      .mint { fill:#ade8d8 }
+    </style>
+  </defs>
+  <rect x="1" y="1" width="1158" height="532" rx="26" fill="url(#background)" stroke="#56606b"/>
+  <rect x="28" y="28" width="650" height="478" rx="20" fill="#141e2b" stroke="#394a58"/>
+  <rect x="698" y="28" width="434" height="478" rx="20" fill="#18202a" stroke="#64543a"/>
+  <text class="tag" x="58" y="67">ARMORY CAROUSEL</text>
+  <text class="title" x="58" y="105">Hold D-pad Down</text>
+  <text class="body" x="58" y="132">Flick the right stick to cycle gear.</text>
+  <g stroke="#62778a" stroke-width="2.5" stroke-linecap="round" fill="none">
+    <path d="M353 240v-27m-6 7 6-7 6 7M353 357v27m-6-7 6 7 6-7"/>
+    <path d="M295 298h-31m7-6-7 6 7 6M411 298h31m-7-6 7 6-7 6"/>
+  </g>
+  <circle cx="353" cy="298" r="52" fill="#223a44" stroke="#7fb6af" stroke-width="2"/>
+  <circle cx="353" cy="298" r="44" fill="#263e4c" stroke="#486773"/>
+  <text class="label mint" x="353" y="295" text-anchor="middle">R3</text>
+  <text x="353" y="318" text-anchor="middle" fill="#d0efe9" font-family="system-ui, sans-serif" font-size="15">Click stick</text>
+  <text class="label" x="353" y="179" text-anchor="middle">Tunics</text>
+  <text class="body" x="353" y="200" text-anchor="middle">Up</text>
+  <text class="label" x="174" y="295" text-anchor="middle">Swords</text>
+  <text class="body" x="174" y="319" text-anchor="middle">Left</text>
+  <text class="label" x="532" y="295" text-anchor="middle">Shields</text>
+  <text class="body" x="532" y="319" text-anchor="middle">Right</text>
+  <text class="label" x="353" y="410" text-anchor="middle">Arrows</text>
+  <text class="body" x="353" y="433" text-anchor="middle">Down</text>
+  <text x="353" y="475" text-anchor="middle" class="label mint">R3 cycles fairy magic</text>
+  <text class="tag" x="728" y="67">BACK TO THE BOW</text>
+  <text class="title" x="728" y="105">Tap D-pad Down</text>
+  <text class="body" x="728" y="132">Equip the last arrow you chose.</text>
+  <g transform="translate(832 169)">
+    <path d="M55 0h62v55h55v62h-55v55H55v-55H0V55h55z" fill="#283440" stroke="#65707c" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M55 117h62v55H55z" fill="#eec071"/>
+    <path d="m76 138 10 11 10-11" fill="none" stroke="#20252b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text class="label" x="728" y="393">After using a spell</text>
+  <text class="body" x="728" y="422">Release, then tap Down to equip the bow.</text>
+  <text class="body" x="728" y="450">Normal arrows are used on your first tap</text>
+  <text class="body" x="728" y="474">if you haven’t selected another type.</text>
+</svg>

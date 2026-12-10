@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="222" viewBox="0 0 1160 222" role="img" aria-labelledby="title description">
+  <title id="title">Masquerade controls</title>
+  <desc id="description">Hold D-pad Up to open the mask carousel. Use LT and RT to browse. Release D-pad Up to assign the selected mask.</desc>
+  <rect x="1" y="1" width="1158" height="220" rx="25" fill="#151e2a" stroke="#56606b"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="35" y="48" fill="#efbe6e" font-size="15" font-weight="700" letter-spacing="2">MASQUERADE</text>
+    <g fill="#202c39" stroke="#455060">
+      <rect x="35" y="69" width="342" height="125" rx="15"/>
+      <rect x="409" y="69" width="342" height="125" rx="15"/>
+      <rect x="783" y="69" width="342" height="125" rx="15"/>
+    </g>
+    <g fill="#fff3dc" font-size="25" font-weight="700">
+      <text x="57" y="119">Hold D-pad Up</text>
+      <text x="431" y="119">Press LT or RT</text>
+      <text x="805" y="119">Release D-pad Up</text>
+    </g>
+    <g fill="#c4cbd2" font-size="17">
+      <text x="57" y="152">Open the mask carousel</text>
+      <text x="431" y="152">Browse the available masks</text>
+      <text x="805" y="152">Assign the selected mask</text>
+    </g>
+    <g fill="none" stroke="#efbe6e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M386 130h15m-5-5 5 5-5 5"/>
+      <path d="M760 130h15m-5-5 5 5-5 5"/>
+    </g>
+  </g>
+</svg>
