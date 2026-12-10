@@ -35,7 +35,11 @@ export default {
   },
 
   "wallet plate opacity fades without changing the icon, count, or layout": async (game, assert) => {
-    game.setSetting("hud_of_time", false).enterMap("test-field").setPlayer({ rupees: 28, maxRupees: 200 });
+    game
+      .setSetting("hud_of_time", false)
+      .setSetting("hyrule_armory", false)
+      .enterMap("test-field")
+      .setPlayer({ rupees: 28, maxRupees: 200 });
     await game.frames(2);
     const box = game.ui.find({ kind: "Box" });
     const icon = game.ui.find({ kind: "Icon" });
@@ -43,8 +47,8 @@ export default {
     const boxLayout = game.ui.layout(box);
     const iconOpacity = game.ui.look(icon).opacity;
     const count = canvases(game).find((command) => command.op === "text");
-    assert.deepEqual(game.ui.look(box).background, game.ui.color("#111a2be8"));
-    assert.deepEqual(canvases(game).find((command) => command.op === "line")?.color, game.ui.color("#d8c17a80"));
+    assert.deepEqual(game.ui.look(box).background, game.ui.color("#111a2b8b"));
+    assert.deepEqual(canvases(game).find((command) => command.op === "line")?.color, game.ui.color("#d8c17a4d"));
 
     game.setSetting("rupee_background_opacity", 50);
     await game.frames(2);
@@ -72,9 +76,8 @@ export default {
   "the clock, wallet and Armory displays switch independently in play": async (game, assert) => {
     game.enterMap("test-field", { age: "adult", timeOfDay: 9.5 }).setPlayer({ rupees: 83, maxRupees: 200 });
     loadEquipment(game);
-    game.setSetting("hyrule_armory", true);
     await game.frames(2);
-    assert.deepEqual(canvasLabels(game).sort(), ["83 / 200", "9:30 AM"]);
+    assert.deepEqual(canvasLabels(game).sort(), ["09:30", "83 / 200"]);
     assert.equal(game.ui.image("item:Weapon_Sword_Master").src, "item:Weapon_Sword_Master");
     assert.equal(game.ui.image("item:Weapon_Shield_Mirror").src, "item:Weapon_Shield_Mirror");
 
@@ -85,7 +88,7 @@ export default {
 
     game.setSetting("rupee_counter", false).setSetting("hud_of_time", true);
     await game.frames(2);
-    assert.deepEqual(canvasLabels(game), ["9:30 AM"]);
+    assert.deepEqual(canvasLabels(game), ["09:30"]);
   },
 
   "the clock stays above the wallet after pausing or toggling the wallet at 21:9": async (game, assert) => {
@@ -109,7 +112,7 @@ export default {
       return game.ui.layout(canvas);
     };
     const wallet = boxFor("83 / 200");
-    const clock = boxFor("9:00 PM");
+    const clock = boxFor("21:00");
     assert.equal(wallet.x, clock.x);
     assert.ok(clock.y + clock.height < wallet.y, "clock is fully above the wallet");
     const gear = game.ui
@@ -132,15 +135,15 @@ export default {
       .setPlayer({ rupees: 83, maxRupees: 200 });
     await game.frames(2);
     assert.deepEqual(boxFor("83 / 200"), wallet);
-    assert.deepEqual(boxFor("9:00 PM"), clock);
+    assert.deepEqual(boxFor("21:00"), clock);
 
     game.setSetting("rupee_counter", false);
     await game.frames(2);
-    assert.deepEqual(boxFor("9:00 PM"), { ...clock, y: wallet.y }, "the clock can stand alone at the bottom");
+    assert.deepEqual(boxFor("21:00"), { ...clock, y: wallet.y }, "the clock can stand alone at the bottom");
     game.setSetting("rupee_counter", true);
     await game.frames(2);
     assert.deepEqual(boxFor("83 / 200"), wallet);
-    assert.deepEqual(boxFor("9:00 PM"), clock);
+    assert.deepEqual(boxFor("21:00"), clock);
   },
 
   "older builds keep the clock and wallet available without equipment flag reads": async (game, assert) => {
@@ -148,7 +151,7 @@ export default {
     game.setSetting("hyrule_armory", true);
     game.enterMap("test-field", { timeOfDay: 9.5 }).setPlayer({ rupees: 83, maxRupees: 200 });
     await game.frames(2);
-    assert.deepEqual(canvasLabels(game).sort(), ["83 / 200", "9:30 AM"]);
+    assert.deepEqual(canvasLabels(game).sort(), ["09:30", "83 / 200"]);
     assert.equal(game.faults.length, 0);
   },
 

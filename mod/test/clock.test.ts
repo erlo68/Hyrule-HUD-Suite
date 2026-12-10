@@ -28,9 +28,12 @@ export default {
   "shows nothing on the title screen, then the game's time on its HUD plate": async (game, assert) => {
     await game.frames(2);
     assert.equal(game.ui.nodes("hud").length, 0);
-    game.setSetting("rupee_counter", false).enterMap("test-field", { timeOfDay: 9.5 });
+    game
+      .setSetting("rupee_counter", false)
+      .setSetting("hyrule_armory", false)
+      .enterMap("test-field", { timeOfDay: 9.5 });
     await game.frames(1);
-    assert.equal(shownTime(game), "9:30 AM");
+    assert.equal(shownTime(game), "09:30");
     assert.deepEqual(game.ui.layout(game.ui.find({ kind: "Box" })), { x: 28, y: 996, width: 188, height: 56 });
   },
 
@@ -44,9 +47,12 @@ export default {
     assert.equal(png.getUint32(16), width, "rendered PNG width");
     assert.equal(png.getUint32(20), height, "rendered PNG height");
 
-    game.setSetting("rupee_counter", false).enterMap("test-field", { timeOfDay: 23 + 59 / 60 });
+    game
+      .setSetting("rupee_counter", false)
+      .setSetting("hyrule_armory", false)
+      .enterMap("test-field", { timeOfDay: 23 + 59 / 60 });
     await game.frames(1);
-    assert.equal(shownTime(game), "11:59 PM");
+    assert.equal(shownTime(game), "23:59");
     assert.deepEqual(game.ui.layout(game.ui.find({ kind: "Box" })), {
       x: 28,
       y: height - 28 - 56,
@@ -73,24 +79,27 @@ export default {
     assert.ok(!game.ui.canvas().some((c) => c.op === "circle" && c.r === 8), "no sun at night");
   },
 
-  "the 24 Hour setting changes the same clock": async (game, assert) => {
+  "the 12 Hour setting changes the same clock": async (game, assert) => {
     game.setSetting("rupee_counter", false).enterMap("test-field", { timeOfDay: 13.25 });
     await game.frames(1);
-    assert.equal(shownTime(game), "1:15 PM");
-    game.setSetting("time_format", 1);
-    await game.frames(1);
     assert.equal(shownTime(game), "13:15");
+    game.setSetting("time_format", 0);
+    await game.frames(1);
+    assert.equal(shownTime(game), "1:15 PM");
   },
 
   "clock plate opacity fades continuously without changing the icon, time, or layout": async (game, assert) => {
-    game.setSetting("rupee_counter", false).enterMap("test-field", { timeOfDay: 21 });
+    game
+      .setSetting("rupee_counter", false)
+      .setSetting("hyrule_armory", false)
+      .enterMap("test-field", { timeOfDay: 21 });
     await game.frames(2);
     const box = game.ui.find({ kind: "Box" });
     const layout = game.ui.layout(box);
     const text = command(game, "text");
     const moon = command(game, "path");
-    assert.deepEqual(game.ui.look(box).background, game.ui.color("#111a2be8"));
-    assert.deepEqual(command(game, "line")?.color, game.ui.color("#d8c17a80"));
+    assert.deepEqual(game.ui.look(box).background, game.ui.color("#111a2b8b"));
+    assert.deepEqual(command(game, "line")?.color, game.ui.color("#d8c17a4d"));
 
     game.setSetting("time_background_opacity", 50);
     await game.frames(2);
@@ -103,7 +112,7 @@ export default {
     await game.frames(2);
     assert.deepEqual(game.ui.look(box).background, game.ui.color("#00000000"));
     assert.deepEqual(game.ui.layout(box), layout);
-    assert.equal(shownTime(game), "9:00 PM");
+    assert.equal(shownTime(game), "21:00");
     assert.ok(command(game, "path"), "the moon stays visible");
     assert.equal(command(game, "line"), undefined, "the decorative divider disappears");
 
@@ -123,7 +132,7 @@ export default {
     assert.equal(game.ui.commits, commits, "the same displayed minute");
     game.setState({ timeOfDay: 10 + 60 / 3600 });
     await game.frames(1);
-    assert.equal(shownTime(game), "10:01 AM");
+    assert.equal(shownTime(game), "10:01");
     assert.equal(game.ui.commits, commits + 1);
   },
 

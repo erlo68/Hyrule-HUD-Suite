@@ -59,7 +59,7 @@ export default {
   },
 
   "holding Up slides the mask cards above the D-pad and restores the triggers on release": async (game, assert) => {
-    start(game, "child");
+    game.grant("input.write", "items.read").enterMap("test-field", { age: "child" });
     game.ui.host(game.manifest.id, "settings", { width: 2520, height: 1080 });
     setMaskShopStage(game, "Step05_Hint");
     equipment(game, "EquipHeadArmor", "Armor_Child_Mask_Keaton");
@@ -128,7 +128,7 @@ export default {
     game.removeFeature("items.nativeItemEligible");
     game.removeFeature("items.nativeItemSelected");
     game.removeFeature("items.setEquipment");
-    start(game);
+    start(game).setSetting("hyrule_armory", false);
     game.ui.host(game.manifest.id, "settings", { width: 2520, height: 1080 });
     equipment(game, "EquipWeapon", "Weapon_Sword_Master");
     equipment(game, "EquipShield", "Weapon_Shield_Hylian");
@@ -485,6 +485,7 @@ export default {
   "tapping Down re-equips the remembered arrow from a spell without opening Armory": async (game, assert) => {
     start(game)
       .grant("state.write")
+      .setSetting("hyrule_armory", false)
       .setHeld("Weapon_Range_Bow", 1)
       .setHeld("Item_Arrow_Normal", 20)
       .setHeld("Item_Arrow_Fire", 1)
@@ -601,7 +602,7 @@ export default {
   },
 
   "hold controls pass native input when ungranted, off, duplicated or interrupted by a load": async (game, assert) => {
-    game.revoke("input.write").enterMap("test-field");
+    game.revoke("input.write").setSetting("hyrule_armory", false).enterMap("test-field");
     await game.frames(2);
     game.input.setPad({ buttons: { dpadDown: true } });
     await game.frames(15);
@@ -634,7 +635,7 @@ export default {
   },
 
   "Armory yields to an exclusive controller claim and resumes when it ends": async (game, assert) => {
-    start(game);
+    start(game).setSetting("hyrule_armory", false);
     game.claimHeldBy("input.pad", "other/controller");
     game.setHeld("Weapon_Sword_Master", 1);
     await game.frames(2);
@@ -654,7 +655,7 @@ export default {
   },
 
   "the Mod Settings switch enables carousel holds without another permission prompt": async (game, assert) => {
-    game.enterMap("test-field");
+    game.setSetting("carousel_hold_controls", false).enterMap("test-field");
     await game.frames(2);
     assert.equal(game.setting("carousel_hold_controls"), false);
 
