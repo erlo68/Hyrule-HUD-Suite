@@ -8,9 +8,11 @@ Five HUD and equipment features for Longshot, based on the original mods by **Pi
 
 1. Download the `.lsmod` from **Releases** and add it through the Longshot Launcher’s **Mods** page.
 2. Enable **Hyrule HUD Suite** and accept Longshot’s grouped seven-permission prompt.
-3. In the game, go to **Insert → Mods → Hyrule HUD Suite**. Turn on **Enable carousel hold controls** to use the D-pad carousels.
+3. In the game, open **Insert → Mods → Hyrule HUD Suite** to customise the displays and controls.
 
-The clock and wallet start on. The idle Armory display, carousel hold controls, unequip slots, and Infinite Magic start off. If you have the earlier local build under `magicbean/hyrule-hud-suite`, disable it before enabling this release. The hosted release uses the `erlo68/hyrule-hud-suite` ID, so configure its settings after installing it.
+The clock starts in 24-hour format, and the wallet shows the balance and capacity. Both backgrounds start at 60% opacity. The idle Armory display and D-pad carousel controls start on. Unequip slots and Infinite Magic start off.
+
+If you have the earlier local build under `magicbean/hyrule-hud-suite`, disable it before enabling this release. The hosted release uses the `erlo68/hyrule-hud-suite` ID.
 
 The full feature set was tested on Longshot Nightly **1421**. On builds without the native equipment APIs, the carousels work as previews. Infinite Magic requires Longshot’s native refill API.
 
