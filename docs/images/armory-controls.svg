@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1160" height="534" viewBox="0 0 1160 534" role="img" aria-labelledby="title description">
   <title id="title">Armory controls</title>
-  <desc id="description">Hold D-pad Down. Flick the right stick up for tunics, left for swords, right for shields, or down for arrows. Click R3 for fairy magic. Tap D-pad Down to equip the remembered arrow.</desc>
+  <desc id="description">Hold D-pad Down. Flick the right stick up for tunics, left for swords, right for shields, or down for the Slingshot or arrows. Click R3 for fairy magic. Tap D-pad Down to equip the Slingshot as Child Link or the last arrow you chose as Adult Link.</desc>
   <defs>
     <linearGradient id="background" x2="1" y2="1" gradientUnits="objectBoundingBox">
       <stop stop-color="#1b2635"/>
@@ -34,19 +34,19 @@
   <text class="body" x="174" y="319" text-anchor="middle">Left</text>
   <text class="label" x="532" y="295" text-anchor="middle">Shields</text>
   <text class="body" x="532" y="319" text-anchor="middle">Right</text>
-  <text class="label" x="353" y="410" text-anchor="middle">Arrows</text>
+  <text class="label" x="353" y="410" text-anchor="middle">Slingshot / Arrows</text>
   <text class="body" x="353" y="433" text-anchor="middle">Down</text>
   <text x="353" y="475" text-anchor="middle" class="label mint">R3 cycles fairy magic</text>
-  <text class="tag" x="728" y="67">BACK TO THE BOW</text>
+  <text class="tag" x="728" y="67">RANGED SHORTCUT</text>
   <text class="title" x="728" y="105">Tap D-pad Down</text>
-  <text class="body" x="728" y="132">Equip the last arrow you chose.</text>
+  <text class="body" x="728" y="132">Equip the Slingshot or bow.</text>
   <g transform="translate(832 169)">
     <path d="M55 0h62v55h55v62h-55v55H55v-55H0V55h55z" fill="#283440" stroke="#65707c" stroke-width="2" stroke-linejoin="round"/>
     <path d="M55 117h62v55H55z" fill="#eec071"/>
     <path d="m76 138 10 11 10-11" fill="none" stroke="#20252b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
   <text class="label" x="728" y="393">After using a spell</text>
-  <text class="body" x="728" y="422">Release, then tap Down to equip the bow.</text>
-  <text class="body" x="728" y="450">Normal arrows are used on your first tap</text>
-  <text class="body" x="728" y="474">if you haven’t selected another type.</text>
+  <text class="body" x="728" y="422">Release Armory, then tap Down.</text>
+  <text class="body" x="728" y="450">Child Link equips the Slingshot.</text>
+  <text class="body" x="728" y="474">Adult Link equips his saved arrow.</text>
 </svg>
