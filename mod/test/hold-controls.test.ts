@@ -307,12 +307,13 @@ export default {
     const adultTunic = "Armor_Adult_Zora";
     const defaultTunic = "Armor_Adult_Normal";
     const fireArrow = "Item_Arrow_Fire";
+    const slingshot = "Weapon_Range_SlingShot";
     const din = "Item_DinFire";
     const nayru = "Item_NayruLove";
     for (const actor of [adultSword, childSword, adultShield, adultTunic, "Weapon_Range_Bow", fireArrow, din, nayru]) {
       game.setHeld(actor, 1);
     }
-    game.setHeld("Item_Arrow_Normal", 20);
+    game.setHeld("Item_Arrow_Normal", 20).setHeld(slingshot, 1).setHeld("Item_DekuSeed", 20);
     equipment(game, "EquipWeapon", adultSword);
     equipment(game, "EquipShield", adultShield);
     equipment(game, "EquipArmor", adultTunic);
@@ -322,6 +323,7 @@ export default {
     assert.equal(items.selectNativeItem(fireArrow), true);
     await game.frames(20);
     assert.equal(game.ui.image(`item:${fireArrow}`).src, `item:${fireArrow}`);
+    assert.throws(() => game.ui.image(`item:${slingshot}`));
 
     game.input.setPad({ buttons: { dpadDown: true } });
     await game.frames(28);
@@ -334,6 +336,7 @@ export default {
     assert.throws(() => game.ui.image(`item:${adultShield}`));
     assert.throws(() => game.ui.image(`item:${adultTunic}`));
     assert.throws(() => game.ui.image(`item:${fireArrow}`));
+    assert.equal(game.ui.image(`item:${slingshot}`).src, `item:${slingshot}`);
     assert.throws(() => game.ui.image(`item:${din}`));
     assert.equal(game.ui.image(`item:${defaultTunic}`).src, `item:${defaultTunic}`);
     const [idle, emptyShield, emptySword] = armoryStrips(game);
@@ -350,6 +353,7 @@ export default {
     game.setState({ age: "adult" });
     await game.frames(2);
     assert.throws(() => game.ui.image(`item:${childSword}`));
+    assert.throws(() => game.ui.image(`item:${slingshot}`));
     equipment(game, "EquipWeapon", adultSword);
     equipment(game, "EquipShield", adultShield);
     equipment(game, "EquipArmor", adultTunic);
@@ -511,6 +515,49 @@ export default {
     assert.equal(items.nativeItemSelected("Item_Arrow_Fire"), true);
     assert.equal(armoryStrips(game).length, 0);
     assert.equal(game.input.gameReads.buttons.dpadDown, false, "a successful arrow tap replaces the native action");
+    assert.equal(game.faults.length, 0);
+  },
+
+  "Child Link keeps the unlocked Slingshot in the bottom slot while a spell is selected": async (game, assert) => {
+    const slingshot = "Weapon_Range_SlingShot";
+    const spell = "Item_DinFire";
+    const icon = `item:${slingshot}`;
+    start(game, "child")
+      .grant("state.write")
+      .setHeld("Weapon_Range_Bow", 1)
+      .setHeld("Item_Arrow_Normal", 20)
+      .setHeld("Item_Arrow_Fire", 1)
+      .setHeld(spell, 1);
+    await game.frames(2);
+    assert.throws(() => game.ui.image(icon), undefined, "the Slingshot is hidden until obtained");
+    assert.equal(items.selectNativeItem(spell), true);
+
+    game.setHeld(slingshot, 1);
+    await game.frames(2);
+    assert.equal(game.ui.image(icon).src, icon, "the idle card stays visible without ammo");
+    const empty = snapshotCarousel("armory", false).find((group) => group.id === "ranged");
+    assert.deepEqual(
+      empty?.items.map(({ actor, eligible }) => [actor, eligible]),
+      [[slingshot, false]],
+    );
+
+    game.input.setPad({ buttons: { dpadDown: true } });
+    await game.frames(4);
+    game.input.setPad({ buttons: { dpadDown: false } });
+    await game.frames(1);
+    assert.equal(game.input.gameReads.buttons.dpadDown, true, "an unusable Slingshot leaves the stock tap available");
+    assert.equal(items.nativeItemSelected(spell), true);
+    const [, , , , bottom] = armoryStrips(game);
+    assert.equal(game.ui.nodes("hud").find((node) => node.parent === cardAt(game, bottom).id)?.kind, "Icon");
+
+    game.setSetting("hyrule_armory", false);
+    await game.frames(2);
+    assert.throws(() => game.ui.image(icon));
+    game.input.setPad({ buttons: { dpadDown: true } });
+    await game.frames(28);
+    assert.equal(game.ui.image(icon).src, icon, "the expanded bottom slot stays available");
+    assert.throws(() => game.ui.image("item:Item_Arrow_Fire"));
+    assert.equal(items.nativeItemSelected(spell), true, "holding Down alone does not equip the Slingshot");
     assert.equal(game.faults.length, 0);
   },
 
