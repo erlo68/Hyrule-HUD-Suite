@@ -5,9 +5,9 @@ import permissions from "longshot/permissions";
 import { now } from "longshot/time";
 import * as ui from "longshot/ui";
 
-import { assignArmoryArrow, EquipmentIcon, readNativeShortcut } from "./carousels.tsx";
+import { assignArmoryRanged, EquipmentIcon, hasSlingshot, readNativeShortcut } from "./carousels.tsx";
 import type { Group, GroupId, ShortcutChoice, ShortcutGroup } from "./carousels.tsx";
-import { DEFAULT_TUNIC, readEquipment } from "./equipment.ts";
+import { DEFAULT_TUNIC, SLINGSHOT, readEquipment } from "./equipment.ts";
 
 const { Box, Text, mount, styles, useGame, useSetting } = ui;
 const CARD_SIZE = 78;
@@ -26,7 +26,7 @@ const SLOTS = {
   shields: [1, 0],
   swords: [-1, 0],
   armor: [0, -1],
-  arrows: [0, 1],
+  ranged: [0, 1],
 } as const satisfies Partial<Record<GroupId, readonly [number, number]>>;
 
 export type ArmorySelection = Readonly<{
@@ -153,15 +153,15 @@ function ArmoryHud({
   const sword = useGame(() => (idleGear ? readEquipment("EquipWeapon") : null));
   const shield = useGame(() => (idleGear ? readEquipment("EquipShield") : null));
   const tunic = useGame(() => (idleGear ? readEquipment("EquipArmor") : null));
-  const { arrows: arrow, magic } = useGame(
+  const { ranged, magic } = useGame(
     () => readShortcuts(showWhileIdle),
-    (a, b) => a.arrows === b.arrows && a.magic === b.magic,
+    (a, b) => a.ranged === b.ranged && a.magic === b.magic,
   );
   const equipped = {
     magic,
     shields: shield === "" && !showEmptySlots ? null : shield,
     swords: sword === "" && !showEmptySlots ? null : sword,
-    arrows: arrow,
+    ranged,
     armor: tunic === "" ? DEFAULT_TUNIC : tunic,
   };
   if (!selection && (!showWhileIdle || Object.values(equipped).every((actor) => actor === null))) return null;
@@ -204,13 +204,13 @@ function ArmoryHud({
 }
 
 export function mountArmoryHud() {
-  const empty: ShortcutChoices = { arrows: null, magic: null };
+  const empty: ShortcutChoices = { ranged: null, magic: null };
   const choices: Record<Age, ShortcutChoices> = { child: empty, adult: empty };
   let lastReadAge: Age | null = null;
   let nextRead = 0;
   function remember({ group, actor }: ShortcutChoice) {
     const { age } = state();
-    if (age === null || (age === "child" && group === "arrows")) return;
+    if (age === null || (age === "child" && group === "ranged")) return;
     if (choices[age][group] !== actor) choices[age] = { ...choices[age], [group]: actor };
   }
   function readShortcuts(refresh = true) {
@@ -228,7 +228,8 @@ export function mountArmoryHud() {
       const current = readNativeShortcut();
       if (current) remember(current);
     }
-    return choices[game.age];
+    const saved = choices[game.age];
+    return game.age === "child" && refresh && hasSlingshot() ? { ...saved, ranged: SLINGSHOT } : saved;
   }
   function readIdleShortcuts(enabled = true) {
     const choices = readShortcuts(enabled);
@@ -245,12 +246,12 @@ export function mountArmoryHud() {
   return {
     readShortcuts,
     remember,
-    equipArrow() {
+    equipRanged() {
       const game = state();
-      if (game.mode !== "play" || game.loading) return false;
-      const actor = readShortcuts().arrows ?? "Item_Arrow_Normal";
-      if (!assignArmoryArrow(actor)) return false;
-      remember({ group: "arrows", actor });
+      if (game.mode !== "play" || game.loading || game.age === null) return false;
+      const actor = game.age === "child" ? SLINGSHOT : (readShortcuts().ranged ?? "Item_Arrow_Normal");
+      if (!assignArmoryRanged(actor)) return false;
+      remember({ group: "ranged", actor });
       return true;
     },
     show: (selection: ArmorySelection | null) =>

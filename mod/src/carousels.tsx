@@ -12,9 +12,11 @@ import type { Mounted, StyleRef } from "longshot/ui";
 import {
   ARMOR,
   ARROWS,
+  DEKU_SEEDS,
   DEFAULT_TUNIC,
   FAIRY_MAGIC,
   SHIELDS,
+  SLINGSHOT,
   SWORDS,
   eligibleAge,
   readEquipment,
@@ -39,13 +41,13 @@ export const CAROUSELS = {
 export type Carousel = keyof typeof CAROUSELS;
 
 export type Item = Readonly<{ actor: string; label: string; status: string; equipped: boolean; eligible: boolean }>;
-export type GroupId = "swords" | "armor" | "shields" | "arrows" | "magic" | "masks";
+export type GroupId = "swords" | "armor" | "shields" | "ranged" | "magic" | "masks";
 export type Group = Readonly<{ id: GroupId; label: string; items: readonly Item[]; initialIndex: number }>;
-export type ShortcutGroup = "arrows" | "magic";
+export type ShortcutGroup = "ranged" | "magic";
 export type ShortcutChoice = { group: ShortcutGroup; actor: string };
 
 const SHORTCUTS: readonly ShortcutChoice[] = [
-  ...Object.keys(ARROWS).map((actor) => ({ group: "arrows" as const, actor })),
+  ...Object.keys(ARROWS).map((actor) => ({ group: "ranged" as const, actor })),
   ...Object.keys(FAIRY_MAGIC).map((actor) => ({ group: "magic" as const, actor })),
 ];
 
@@ -82,7 +84,9 @@ export function canChangeCarousel(kind: Carousel) {
 }
 
 export function assignCarouselItem(group: GroupId, item: Item) {
-  if (!item.eligible || !canChangeCarousel(group === "masks" ? "masquerade" : "armory")) return false;
+  if (!item.eligible) return false;
+  if (group === "ranged") return assignArmoryRanged(item.actor);
+  if (!canChangeCarousel(group === "masks" ? "masquerade" : "armory")) return false;
   const slot = GROUP_SLOTS[group];
   if (slot) {
     if (item.actor === "" || item.actor === DEFAULT_TUNIC) return inventory.clearEquipment(slot);
@@ -99,11 +103,18 @@ function assignNativeShortcut(selection: string) {
   );
 }
 
-export function assignArmoryArrow(actor: string) {
+export function assignArmoryRanged(actor: string) {
+  if (!canChangeCarousel("armory") || !canReadInventory()) return false;
+  const { age } = state();
+  if (age === "child") {
+    return (
+      actor === SLINGSHOT && hasSlingshot() && (inventory.held(DEKU_SEEDS) ?? 0) > 0 && assignNativeShortcut(actor)
+    );
+  }
   return (
-    canChangeCarousel("armory") &&
-    state().age === "adult" &&
-    has("items.held") &&
+    age === "adult" &&
+    Object.hasOwn(ARROWS, actor) &&
+    (inventory.held("Weapon_Range_Bow") ?? 0) > 0 &&
     (inventory.held("Item_Arrow_Normal") ?? 0) > 0 &&
     assignNativeShortcut(actor)
   );
@@ -159,6 +170,10 @@ const s = styles({
 
 function canReadInventory() {
   return has("items.held") && permissions.has("items.read");
+}
+
+export function hasSlingshot() {
+  return canReadInventory() && (inventory.held(SLINGSHOT) ?? 0) > 0;
 }
 
 export function snapshotCarousel(kind: Carousel, unequipSlots?: boolean): readonly Group[] {
@@ -239,16 +254,20 @@ export function snapshotCarousel(kind: Carousel, unequipSlots?: boolean): readon
   }
 
   const bow = countOf("Weapon_Range_Bow");
-  const ammo = countOf("Item_Arrow_Normal");
-  const arrowRestriction =
-    age !== "adult"
+  const child = age === "child";
+  const weaponName = child ? "Slingshot" : "bow";
+  const ammoName = child ? "Deku Seeds" : "arrows";
+  const weapon = child ? countOf(SLINGSHOT) : bow;
+  const ammo = countOf(child ? DEKU_SEEDS : "Item_Arrow_Normal");
+  const rangedRestriction =
+    age === null
       ? "Age restricted"
-      : bow === null || ammo === null
-        ? "Bow or ammo unknown"
-        : bow <= 0
-          ? "Needs the bow"
+      : weapon === null || ammo === null
+        ? "Weapon or ammo unknown"
+        : weapon <= 0
+          ? `Needs the ${weaponName}`
           : ammo <= 0
-            ? "Out of arrows"
+            ? `Out of ${ammoName}`
             : null;
 
   function inventoryGroup(
@@ -287,7 +306,12 @@ export function snapshotCarousel(kind: Carousel, unequipSlots?: boolean): readon
     equipmentGroup("swords", "Swords", SWORDS, "EquipWeapon"),
     equipmentGroup("armor", "Armor", ARMOR, "EquipArmor"),
     equipmentGroup("shields", "Shields", SHIELDS, "EquipShield"),
-    inventoryGroup("arrows", "Arrows", ARROWS, arrowRestriction),
+    inventoryGroup(
+      "ranged",
+      child ? "Slingshot" : "Arrows",
+      child ? { [SLINGSHOT]: "Fairy Slingshot" } : ARROWS,
+      rangedRestriction,
+    ),
     inventoryGroup("magic", "Fairy magic", FAIRY_MAGIC, null),
   ].filter((group) => group.items.length > 0);
 }

@@ -14,11 +14,11 @@ const SHORTCUTS = [
   ["armory_shortcut", "hyrule_armory"],
 ] as const;
 
-const EQUIP_ARROW = "equip_arrow_shortcut";
+const EQUIP_RANGED = "equip_arrow_shortcut";
 type Shortcut =
   | (typeof SHORTCUTS)[number][0]
   | (typeof CAROUSELS)[keyof typeof CAROUSELS]["shortcut"]
-  | typeof EQUIP_ARROW;
+  | typeof EQUIP_RANGED;
 type Binding = Readonly<{ key: Shortcut; run(): void }>;
 
 function canonicalPad(chord: string | null) {
@@ -61,13 +61,13 @@ export function startShortcuts(equipmentAvailable: boolean, armory: ReturnType<t
   for (const kind of ["armory", "masquerade"] as const) {
     available.push({ key: CAROUSELS[kind].shortcut, run: () => openCarousel(kind) });
   }
-  available.push({ key: EQUIP_ARROW, run: () => armory.equipArrow() });
+  available.push({ key: EQUIP_RANGED, run: () => armory.equipRanged() });
   const actions = new Map<Shortcut, { handle: Action; binding: KeybindValue }>();
   let sharedTap: ReturnType<typeof armoryTapButton>;
 
   function sync() {
     const canRead = permissions.has("input.read");
-    const arrowEnabled = settings.get("armory_carousel") && settings.get("carousel_hold_controls");
+    const rangedEnabled = settings.get("armory_carousel") && settings.get("carousel_hold_controls");
     const configured = available.map(({ key, run }) => {
       const binding = settings.get(key);
       return { key, run, binding, keyboard: binding.key?.toLowerCase(), pad: canonicalPad(binding.pad) };
@@ -75,15 +75,15 @@ export function startShortcuts(equipmentAvailable: boolean, armory: ReturnType<t
 
     sharedTap = undefined;
     for (const { key, run, binding, keyboard, pad } of configured) {
-      const equipArrow = key === EQUIP_ARROW;
-      const enabled = canRead && (!equipArrow || arrowEnabled);
+      const equipRanged = key === EQUIP_RANGED;
+      const enabled = canRead && (!equipRanged || rangedEnabled);
       const keyAvailable =
         enabled &&
         keyboard !== undefined &&
         !configured.some((other) => other.key !== key && other.keyboard === keyboard);
       const padAvailable =
         enabled && pad !== undefined && !configured.some((other) => other.key !== key && other.pad === pad);
-      const tap = equipArrow && padAvailable ? armoryTapButton(binding.pad) : undefined;
+      const tap = equipRanged && padAvailable ? armoryTapButton(binding.pad) : undefined;
       if (tap) sharedTap = tap;
       const effective: KeybindValue = {
         key: keyAvailable ? binding.key : null,
@@ -115,5 +115,5 @@ export function startShortcuts(equipmentAvailable: boolean, armory: ReturnType<t
     sync,
   );
   sync();
-  return (button: string) => button === sharedTap && armory.equipArrow();
+  return (button: string) => button === sharedTap && armory.equipRanged();
 }

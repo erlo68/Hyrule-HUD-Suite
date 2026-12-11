@@ -95,7 +95,7 @@ function neutral(stick: Stick) {
 function stickGroup(stick: Stick): GroupId | undefined {
   const { x, y } = stick;
   if (Math.abs(x) >= Math.abs(y) && Math.abs(x) >= STICK_THRESHOLD) return x < 0 ? "swords" : "shields";
-  if (Math.abs(y) > Math.abs(x) && Math.abs(y) >= STICK_THRESHOLD) return y < 0 ? "arrows" : "armor";
+  if (Math.abs(y) > Math.abs(x) && Math.abs(y) >= STICK_THRESHOLD) return y < 0 ? "ranged" : "armor";
   return undefined;
 }
 
@@ -110,7 +110,7 @@ function nextEligible(group: Group, index: number, direction: 1 | -1): number {
 }
 
 function isShortcut(group: GroupId): group is ShortcutGroup {
-  return group === "arrows" || group === "magic";
+  return group === "ranged" || group === "magic";
 }
 
 export function startHoldControls(
@@ -224,7 +224,7 @@ export function startHoldControls(
       const item = group.items[next];
       if (!item?.eligible) continue;
       const shortcut = isShortcut(group.id);
-      // Arrows and spells share the same native slot. A one-item group can reclaim it.
+      // Ranged weapons and spells share the same native slot. A one-item group can reclaim it.
       if (next === cursor && (!shortcut || shown.shortcut === item.actor)) continue;
       if (group.id === "masks") {
         current.mask = item.equipped ? null : item;
@@ -309,9 +309,9 @@ export function startHoldControls(
     const { button, kind } = current.binding;
     if (!buttons[button]) {
       if (!current.active) {
-        const equippedArrow = kind === "armory" && equipOnTap?.(button);
-        // A tap without an available Armory arrow still reaches the game on release.
-        if (!equippedArrow) draft.buttons[button] = true;
+        const equippedRanged = kind === "armory" && equipOnTap?.(button);
+        // Give the tap back to the game if Armory could not equip a ranged weapon.
+        if (!equippedRanged) draft.buttons[button] = true;
       } else if (kind === "masquerade") completedMask = current;
       session = null;
       return;
@@ -356,7 +356,7 @@ export function startHoldControls(
     const configured = settings.get("carousel_hold_controls") ? configuredBindings() : [];
     const sharedTap = equipOnTap && armoryTapButton(settings.get("equip_arrow_shortcut").pad);
     for (const entry of registered) entry.remove();
-    // The Equip selected arrow setting already lists a shared tap-and-hold button.
+    // The ranged shortcut setting already lists a shared tap-and-hold button.
     registered = configured
       .filter(({ kind, button }) => kind !== "armory" || button !== sharedTap)
       .map(({ kind, button }) =>

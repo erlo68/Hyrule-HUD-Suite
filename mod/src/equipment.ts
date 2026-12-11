@@ -26,6 +26,8 @@ export const ARROWS: Readonly<Record<string, string>> = {
   Item_Arrow_Ice: "Ice Arrow",
   Item_Arrow_Light: "Light Arrow",
 };
+export const SLINGSHOT = "Weapon_Range_SlingShot";
+export const DEKU_SEEDS = "Item_DekuSeed";
 export const FAIRY_MAGIC: Readonly<Record<string, string>> = {
   Item_DinFire: "Din’s Fire",
   Item_FaroreWind: "Farore’s Wind",
