@@ -2,9 +2,9 @@
 id = "erlo68/hyrule-hud-suite"
 name = "Hyrule HUD Suite"
 author = "PixelSage (original author)"
-version = "0.8.3"
+version = "0.8.4"
 license = "GPL-3.0-or-later"
-description = "PixelSage's Hyrule HUD mods, ported to Longshot with independently configurable features. **HUD of Time** shows a 12- or 24-hour clock with a sun or moon. The **rupee counter** shows your balance and optional wallet capacity with wallet-tier icons. Each background starts at 60% opacity. **Armory** shows your equipped gear while idle. Hold D-pad Down and flick the right stick up for tunics, left for swords, right for shields, or down for arrows. Click R3 for fairy magic. Tap D-pad Down to equip the saved arrow. Armory lists unlocked gear, refreshes when Link changes age, and offers optional sword and shield unequip slots. **Masquerade** follows Happy Mask Shop progress. Hold D-pad Up for the animated mask carousel, use LT or RT to browse, and release Up to equip. **Infinite Magic** refills an acquired magic meter. Rebind controls and toggle features in Mod Settings. New installs start with 24-hour time and D-pad holds on. [Full controls and credits](https://github.com/erlo68/Hyrule-HUD-Suite#features)"
+description = "PixelSage's Hyrule HUD mods, ported to Longshot with independently configurable features. **HUD of Time** shows a 12- or 24-hour clock with a sun or moon. The **rupee counter** shows your balance and optional wallet capacity with wallet-tier icons. Each background starts at 60% opacity. **Armory** shows equipped gear while idle. Hold D-pad Down and flick the right stick up for tunics, left for swords, right for shields, or down for the Slingshot or arrows. Click R3 for fairy magic. Tap D-pad Down to equip Child Link's Slingshot or Adult Link's saved arrow. Armory updates with Link's age and offers sword and shield unequip slots. **Masquerade** follows Happy Mask Shop progress. Hold D-pad Up for the mask carousel, use LT or RT to browse, and release Up to equip. **Infinite Magic** refills an acquired magic meter. Rebind controls and toggle features in Mod Settings. Defaults include 24-hour time and D-pad holds. [Full controls and credits](https://github.com/erlo68/Hyrule-HUD-Suite#features)"
 sourceCode = "https://github.com/erlo68/Hyrule-HUD-Suite"
 api = "0.1"
 runtime = "js"
@@ -80,14 +80,14 @@ id = "hyrule_armory"
 type = "toggle"
 label = "Show Armory while idle"
 default = true
-help = "Show equipped gear, the last selected arrow and the last selected spell under the D-pad. Turn off to show Armory only while holding its button. Arrows and spells need inventory access."
+help = "Show equipped gear, Child Link's Slingshot or Adult Link's last arrow, and the last selected spell under the D-pad. Turn off to show Armory only while holding its button."
 
 [[settings]]
 id = "armory_carousel"
 type = "toggle"
 label = "Armory carousel"
 default = true
-help = "Enable the sword, armor, shield, arrow and fairy magic carousel and its browser."
+help = "Enable the sword, armor, shield, ranged weapon and fairy magic carousel and its browser."
 
 [[settings]]
 id = "armory_unequip_slots"
@@ -131,14 +131,14 @@ type = "choice"
 label = "Armory hold button"
 options = ["Off", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right"]
 default = 2
-help = "Hold and flick the right stick up for tunics, down for arrows, left for swords or right for shields. Click R3 for fairy magic."
+help = "Hold and flick the right stick up for tunics, down for the Slingshot or arrows, left for swords or right for shields. Click R3 for fairy magic."
 
 [[settings]]
 id = "equip_arrow_shortcut"
 type = "keybind"
-label = "Equip selected arrow"
+label = "Equip Slingshot or bow"
 default = { pad = "dpadDown" }
-help = "Equip the last arrow type chosen in Armory while carousel controls are enabled. If this shares the Armory hold button, tap to equip and hold for the carousel."
+help = "Equip the Slingshot as Child Link or the last arrow type chosen in Armory as Adult Link. If this shares the Armory hold button, tap to equip and hold for the carousel."
 
 [[settings]]
 id = "clock_shortcut"
