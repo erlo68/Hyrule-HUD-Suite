@@ -1,16 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1160" height="534" viewBox="0 0 1160 534" role="img" aria-labelledby="title description">
   <title id="title">Armory controls</title>
-  <desc id="description">Hold D-pad Down. Flick the right stick up for tunics, left for swords, right for shields, or down for the Slingshot or arrows. Click R3 for fairy magic. Tap D-pad Down to equip the Slingshot as Child Link or the last arrow you chose as Adult Link.</desc>
+  <desc id="description">Hold D-pad Down to open Armory. As Adult Link, press LT to toggle Hover Boots or RT to toggle Iron Boots. Press the same trigger again to take them off. Flick the right stick up for tunics, left for swords, right for shields, or down for the Slingshot or arrows. Press R3 to cycle fairy magic. Tap D-pad Down to equip the Slingshot as Child Link or the bow with your saved arrow as Adult Link.</desc>
   <defs>
     <linearGradient id="background" x2="1" y2="1" gradientUnits="objectBoundingBox">
       <stop stop-color="#1b2635"/>
       <stop offset="1" stop-color="#101721"/>
     </linearGradient>
     <style>
-      .title { fill:#fff3dc; font:700 29px system-ui, sans-serif }
-      .label { fill:#fff3dc; font:650 23px system-ui, sans-serif }
-      .body { fill:#c4cbd2; font:17px system-ui, sans-serif }
-      .tag { fill:#efbe6e; font:700 14px system-ui, sans-serif; letter-spacing:2px }
+      text { font-family:"Segoe UI", "DejaVu Sans", sans-serif }
+      .title { fill:#fff3dc; font-size:29px; font-weight:700 }
+      .label { fill:#fff3dc; font-size:23px; font-weight:700 }
+      .body { fill:#c4cbd2; font-size:17px }
+      .tag { fill:#efbe6e; font-size:14px; font-weight:700; letter-spacing:2px }
+      .trigger { fill:#ffcf80; font-size:21px; font-weight:700 }
       .mint { fill:#ade8d8 }
     </style>
   </defs>
@@ -19,7 +21,17 @@
   <rect x="698" y="28" width="434" height="478" rx="20" fill="#18202a" stroke="#64543a"/>
   <text class="tag" x="58" y="67">ARMORY CAROUSEL</text>
   <text class="title" x="58" y="105">Hold D-pad Down</text>
-  <text class="body" x="58" y="132">Flick the right stick to cycle gear.</text>
+  <text class="body" x="58" y="132">Flick the right stick to cycle gear. Adult Link can toggle boots.</text>
+  <g fill="#352d25" stroke="#efbe6e" stroke-width="2">
+    <path d="M142 187q0-26 26-26h27q11 0 11 11v19q0 11-11 11h-42q-11 0-11-11z"/>
+    <path d="M564 187q0-26-26-26h-27q-11 0-11 11v19q0 11 11 11h42q11 0 11-11z"/>
+  </g>
+  <g text-anchor="middle">
+    <text class="trigger" x="174" y="189">LT</text>
+    <text class="label" x="174" y="232">Hover Boots</text>
+    <text class="trigger" x="532" y="189">RT</text>
+    <text class="label" x="532" y="232">Iron Boots</text>
+  </g>
   <g stroke="#62778a" stroke-width="2.5" stroke-linecap="round" fill="none">
     <path d="M353 240v-27m-6 7 6-7 6 7M353 357v27m-6-7 6 7 6-7"/>
     <path d="M295 298h-31m7-6-7 6 7 6M411 298h31m-7-6 7 6-7 6"/>
@@ -27,7 +39,7 @@
   <circle cx="353" cy="298" r="52" fill="#223a44" stroke="#7fb6af" stroke-width="2"/>
   <circle cx="353" cy="298" r="44" fill="#263e4c" stroke="#486773"/>
   <text class="label mint" x="353" y="295" text-anchor="middle">R3</text>
-  <text x="353" y="318" text-anchor="middle" fill="#d0efe9" font-family="system-ui, sans-serif" font-size="15">Click stick</text>
+  <text x="353" y="318" text-anchor="middle" fill="#d0efe9" font-size="15">Click stick</text>
   <text class="label" x="353" y="179" text-anchor="middle">Tunics</text>
   <text class="body" x="353" y="200" text-anchor="middle">Up</text>
   <text class="label" x="174" y="295" text-anchor="middle">Swords</text>
@@ -46,7 +58,7 @@
     <path d="m76 138 10 11 10-11" fill="none" stroke="#20252b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
   <text class="label" x="728" y="393">After using a spell</text>
-  <text class="body" x="728" y="422">Release Armory, then tap Down.</text>
+  <text class="body" x="728" y="422">Release Down, then tap it again.</text>
   <text class="body" x="728" y="450">Child Link equips the Slingshot.</text>
-  <text class="body" x="728" y="474">Adult Link equips his saved arrow.</text>
+  <text class="body" x="728" y="474">Adult Link uses his saved arrow type.</text>
 </svg>
