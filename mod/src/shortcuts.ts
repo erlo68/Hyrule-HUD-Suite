@@ -5,7 +5,9 @@ import settings from "longshot/settings";
 import type { Action, KeybindValue } from "longshot";
 
 import type { mountArmoryHud } from "./ArmoryHud.tsx";
-import { CAROUSELS, openCarousel } from "./carousels.tsx";
+import type { BootBinding } from "./boots-controls.ts";
+import { CAROUSELS, CAROUSEL_KINDS, openCarousel } from "./carousels.tsx";
+import { readArmoryBoots, readEquipment } from "./equipment.ts";
 import { armoryTapButton, padShortcutConflictsWithHold } from "./hold-controls.tsx";
 
 const SHORTCUTS = [
@@ -58,7 +60,7 @@ export function startShortcuts(equipmentAvailable: boolean, armory: ReturnType<t
       if (state().mode === "play") settings.set(target, !settings.get(target));
     },
   }));
-  for (const kind of ["armory", "masquerade"] as const) {
+  for (const kind of CAROUSEL_KINDS) {
     available.push({ key: CAROUSELS[kind].shortcut, run: () => openCarousel(kind) });
   }
   available.push({ key: EQUIP_RANGED, run: () => armory.equipRanged() });
@@ -115,5 +117,15 @@ export function startShortcuts(equipmentAvailable: boolean, armory: ReturnType<t
     sync,
   );
   sync();
-  return (button: string) => button === sharedTap && armory.equipRanged();
+  return (button: string, bootBindings: readonly BootBinding[]) => {
+    if (button !== sharedTap) return false;
+    if (armory.equipRanged()) return true;
+    if (button !== "dpadDown" || !bootBindings.length) return false;
+
+    // Reserve an empty ranged tap only if Armory can toggle the assigned boots.
+    const assigned = readEquipment("EquipBoot");
+    return (
+      bootBindings.some(({ actor }) => actor === assigned) && readArmoryBoots().some(({ actor }) => actor === assigned)
+    );
+  };
 }

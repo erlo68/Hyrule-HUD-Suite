@@ -9,8 +9,10 @@ import type { Mounted } from "longshot/ui";
 import { ClockPlate } from "./ClockPlate.tsx";
 import { mountArmoryHud } from "./ArmoryHud.tsx";
 import { WalletPlate } from "./WalletPlate.tsx";
+import { BOOT_BUTTON_SETTINGS } from "./boots-controls.ts";
 import { registerCarousels } from "./carousels.tsx";
 import { minuteOfDay } from "./clock.ts";
+import { supportsBootsControls } from "./equipment.ts";
 import { startHoldControls } from "./hold-controls.tsx";
 import { startMagic } from "./magic.ts";
 import { startShortcuts } from "./shortcuts.ts";
@@ -50,6 +52,11 @@ function startStatusHud() {
 
 startStatusHud();
 const equipmentAvailable = has("game.flags.text");
+if (has("settings.setLocked") && !supportsBootsControls()) {
+  for (const id of ["boots_carousel", ...BOOT_BUTTON_SETTINGS] as const) {
+    setLocked(id, "Armory boots controls need a Longshot build with boots equipment and wear support.");
+  }
+}
 if (!equipmentAvailable && has("settings.setLocked")) {
   for (const id of ["hyrule_armory", "armory_shortcut"] as const) {
     setLocked(id, "This display requires a Longshot build with equipment flag reads.");

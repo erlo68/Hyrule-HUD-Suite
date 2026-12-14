@@ -8,6 +8,7 @@ import settings from "longshot/settings";
 import { Box, Icon, Pressable, Text, Window, mount, notify, styles, useState } from "longshot/ui";
 import type { EquipmentSlot, Subscription } from "longshot";
 import type { Mounted, StyleRef } from "longshot/ui";
+import { dpadOverride } from "./dpad-hud.ts";
 
 import {
   ARMOR,
@@ -15,6 +16,7 @@ import {
   DEKU_SEEDS,
   DEFAULT_TUNIC,
   FAIRY_MAGIC,
+  LENS_OF_TRUTH,
   SHIELDS,
   SLINGSHOT,
   SWORDS,
@@ -39,6 +41,7 @@ export const CAROUSELS = {
   },
 } as const;
 export type Carousel = keyof typeof CAROUSELS;
+export const CAROUSEL_KINDS = ["armory", "masquerade"] as const;
 
 export type Item = Readonly<{ actor: string; label: string; status: string; equipped: boolean; eligible: boolean }>;
 export type GroupId = "swords" | "armor" | "shields" | "ranged" | "magic" | "masks";
@@ -51,7 +54,7 @@ const SHORTCUTS: readonly ShortcutChoice[] = [
   ...Object.keys(FAIRY_MAGIC).map((actor) => ({ group: "magic" as const, actor })),
 ];
 
-const NATIVE_SLOTS: Record<EquipSlot, EquipmentSlot> = {
+const NATIVE_SLOTS: Record<Exclude<EquipSlot, "EquipBoot">, EquipmentSlot> = {
   EquipWeapon: "weapon",
   EquipArmor: "tunic",
   EquipShield: "shield",
@@ -72,7 +75,7 @@ export function readNativeShortcut(): ShortcutChoice | undefined {
   return SHORTCUTS.find(({ actor }) => inventory.nativeItemSelected(nativeItem(actor)) === true);
 }
 
-function supportsCarouselChanges(kind: Carousel) {
+export function supportsCarouselChanges(kind: Carousel) {
   return (
     has("items.setEquipment") &&
     (kind === "masquerade" || (has("items.clearEquipment") && has("items.selectNativeItem")))
@@ -198,12 +201,27 @@ export function snapshotCarousel(kind: Carousel, unequipSlots?: boolean): readon
           : "Available at the Mask Shop";
       return { actor, label, status, equipped, eligible };
     });
+    const lensAssigned = current === LENS_OF_TRUTH;
+    if (lensAssigned || (countOf(LENS_OF_TRUTH) ?? 0) > 0) {
+      const eligible =
+        lensAssigned ||
+        (canReadItems &&
+          has("items.equipmentEligible") &&
+          inventory.equipmentEligible("accessory", LENS_OF_TRUTH) === true);
+      items.push({
+        actor: LENS_OF_TRUTH,
+        label: "Lens of Truth",
+        status: lensAssigned ? "Assigned headgear" : eligible ? "In inventory" : "Requires Lens assignment support",
+        equipped: lensAssigned,
+        eligible,
+      });
+    }
     const equippedIndex = items.findIndex((item) => item.equipped);
     return items.length
       ? [
           {
             id: "masks",
-            label: "Masks",
+            label: "Headgear",
             items,
             initialIndex: canChangeCarousel(kind) ? equippedIndex : Math.max(0, equippedIndex),
           },
@@ -213,7 +231,12 @@ export function snapshotCarousel(kind: Carousel, unequipSlots?: boolean): readon
 
   const showEmptySlots = unequipSlots ?? settings.get("armory_unequip_slots");
 
-  function equipmentGroup(id: GroupId, label: string, names: Readonly<Record<string, string>>, slot: EquipSlot): Group {
+  function equipmentGroup(
+    id: GroupId,
+    label: string,
+    names: Readonly<Record<string, string>>,
+    slot: keyof typeof NATIVE_SLOTS,
+  ): Group {
     const current = canReadEquipment ? readEquipment(slot) : null;
     const nativeSlot = NATIVE_SLOTS[slot];
     const items = Object.entries(names).flatMap<Item>(([actor, label]) => {
@@ -394,13 +417,14 @@ function CarouselWindow({ kind, groups, onClose }: { kind: Carousel; groups: rea
             <Text style={s.muted}>{`${index + 1} of ${items.length} · Preview only`}</Text>
           </>
         ) : (
-          <Text style={s.muted}>No masks available.</Text>
+          <Text style={s.muted}>No headgear available.</Text>
         )}
       </Box>
     </Window>
   );
 }
 
+const previewHeadgear = dpadOverride("dpadUp");
 let active: { kind: Carousel; window: Mounted; watch: Subscription } | null = null;
 export function carouselWindowActive() {
   return active !== null;
@@ -411,6 +435,7 @@ function close() {
   active = null;
   old?.watch.off();
   old?.window.unmount();
+  previewHeadgear.setHidden(false);
 }
 
 export function openCarousel(kind: Carousel) {
@@ -459,16 +484,17 @@ export function openCarousel(kind: Carousel) {
       close();
   });
   active = { kind, window, watch };
+  previewHeadgear.setHidden(kind === "masquerade");
 }
 
 export function registerCarousels() {
-  for (const kind of ["armory", "masquerade"] as const) {
+  for (const kind of CAROUSEL_KINDS) {
     const spec = CAROUSELS[kind];
     command({ id: spec.command, label: spec.title, help: "Browse the inventory preview during gameplay." }, () =>
       openCarousel(kind),
     );
   }
   permissions.changed.on(({ permission, granted }) => {
-    if (!granted && (permission === "ui.window" || permission === "items.read")) close();
+    if (!granted && (permission === "ui.window" || permission === "items.read" || permission === "ui.hud")) close();
   });
 }

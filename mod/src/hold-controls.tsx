@@ -20,7 +20,12 @@ import {
 } from "./carousels.tsx";
 import type { Carousel, Group, GroupId, Item, ShortcutGroup } from "./carousels.tsx";
 import type { mountArmoryHud } from "./ArmoryHud.tsx";
-import { MaskCarousel } from "./MaskCarousel.tsx";
+import { BOOT_BUTTON_SETTINGS, configuredArmoryBootBindings } from "./boots-controls.ts";
+import type { BootBinding } from "./boots-controls.ts";
+import { armoryBoots, maskStrip } from "./dpad-hud.ts";
+import { readArmoryBoots, readEquipment, supportsBootsControls, toggleBoots } from "./equipment.ts";
+import type { Boots } from "./equipment.ts";
+import { GearCarousel } from "./GearCarousel.tsx";
 
 const DIRECTIONS = [null, "dpadUp", "dpadDown", "dpadLeft", "dpadRight"] as const;
 const HOLD_SETTINGS = [
@@ -29,6 +34,8 @@ const HOLD_SETTINGS = [
   "armory_hold_button",
   "masquerade_carousel",
   "armory_carousel",
+  "boots_carousel",
+  ...BOOT_BUTTON_SETTINGS,
   "equip_arrow_shortcut",
 ] as const;
 const HOLD_MS = 200;
@@ -46,18 +53,20 @@ type Gesture = {
   active: boolean;
   stickReady: boolean;
   steps: Step[];
-  mask: Item | null;
+  bootsEnabled: boolean;
+  bootToggle: Boots | null;
+  choice: { group: GroupId; item: Item } | null;
 };
 
 function configuredBindings(): Binding[] {
   const mask = settings.get("masquerade_carousel") && DIRECTIONS[settings.get("mask_hold_button")];
   const armory = settings.get("armory_carousel") && DIRECTIONS[settings.get("armory_hold_button")];
-  // Duplicates leave the native button registered to neither carousel.
-  if (mask && mask === armory) return [];
   const bindings: Binding[] = [];
   if (mask) bindings.push({ kind: "masquerade", button: mask });
   if (armory) bindings.push({ kind: "armory", button: armory });
-  return bindings;
+  return bindings.filter(
+    ({ kind, button }) => !bindings.some((other) => other.kind !== kind && other.button === button),
+  );
 }
 
 export function padShortcutConflictsWithHold(chord: string | null): boolean {
@@ -70,10 +79,7 @@ export function padShortcutConflictsWithHold(chord: string | null): boolean {
     return false;
   }
   const buttons = chord.toLowerCase().split("+");
-  return configuredBindings().some(({ button }) => {
-    const dpad = button.toLowerCase();
-    return buttons.includes(dpad) || buttons.includes(dpad.slice(4));
-  });
+  return configuredBindings().some(({ button }) => buttons.some((part) => matchesButton(part, button)));
 }
 
 function matchesButton(chord: string | null, button: Direction): boolean {
@@ -115,7 +121,7 @@ function isShortcut(group: GroupId): group is ShortcutGroup {
 
 export function startHoldControls(
   armory: ReturnType<typeof mountArmoryHud>,
-  equipOnTap?: (button: Direction) => boolean,
+  equipOnTap?: (button: Direction, bootBindings: readonly BootBinding[]) => boolean,
 ) {
   if (!has("input.pad.intercept")) {
     if (has("settings.setLocked")) {
@@ -127,12 +133,14 @@ export function startHoldControls(
   const keybinds = registry("keybinds");
   let registered: { remove(): void }[] = [];
   let bindings: readonly Binding[] = [];
+  let bootBindings: readonly BootBinding[] = [];
   let filter: Subscription | undefined;
   let render: Subscription | undefined;
   let prior: PadButtons | undefined;
   let session: Gesture | null = null;
-  let completedMask: Gesture | null = null;
+  let completed: Gesture | null = null;
   let armoryFiltersWheel = false;
+  let armoryControlsBoots = false;
   let wheelHidden = false;
   let shown: {
     session: Gesture;
@@ -145,24 +153,30 @@ export function startHoldControls(
 
   function clearPanel() {
     shown?.window?.unmount();
+    maskStrip.setHidden(false);
     if (shown?.session.binding.kind === "armory") armory.show(null);
     shown = null;
   }
 
-  function syncWheel() {
-    const hide = armoryFiltersWheel && claimant("input.pad") === null;
+  function syncOverrides(game: ReturnType<typeof state>) {
+    const ownsInput = (armoryFiltersWheel || armoryControlsBoots) && claimant("input.pad") === null;
+    const hide = armoryFiltersWheel && ownsInput;
     if (hide !== wheelHidden) {
       if (permissions.has("input.write")) setArmoryWheelHidden(hide);
       wheelHidden = hide;
     }
+    // Keep the game indicator when the assigned pair can only be toggled by the game.
+    const active = armoryControlsBoots && ownsInput && game.mode === "play" && !game.loading && game.age === "adult";
+    const assigned = active && bootBindings.length === 1 ? readEquipment("EquipBoot") : null;
+    armoryBoots.setHidden(active && (!assigned || bootBindings.some(({ actor }) => actor === assigned)));
   }
 
   function draw() {
     // An exclusive controller claim may come and go without any change to this mod's settings.
-    syncWheel();
     const game = state();
-    const finished = completedMask;
-    completedMask = null;
+    syncOverrides(game);
+    const finished = completed;
+    completed = null;
     const current = finished ?? session;
     if (
       !current?.active ||
@@ -175,12 +189,13 @@ export function startHoldControls(
       clearPanel();
       return;
     }
-    const native = canChangeCarousel(current.binding.kind);
-    const masks = current.binding.kind === "masquerade";
+    const { kind } = current.binding;
+    const native = canChangeCarousel(kind);
+    const strip = kind !== "armory";
     if (shown?.session !== current) {
       clearPanel();
       const groups = snapshotCarousel(current.binding.kind);
-      const choices = masks ? null : armory.readShortcuts();
+      const choices = strip ? null : armory.readShortcuts();
       let shortcut: string | undefined;
       const cursors = groups.map((group) => {
         const { id } = group;
@@ -201,16 +216,20 @@ export function startHoldControls(
         const item = group?.items[cursor];
         return item && (group.id !== "magic" || item.equipped || item.actor === choices?.magic) ? cursor : null;
       });
-      const window = masks
-        ? mount(<MaskCarousel items={groups[0]?.items ?? []} position={positions[0] ?? null} />, {
+      if (strip) maskStrip.setHidden(true);
+      const window = strip
+        ? mount(<GearCarousel items={groups[0]?.items ?? []} position={positions[0] ?? null} />, {
             surface: "hud",
-            region: "top-left",
-            margin: 14,
+            ...(maskStrip.hidden ? { stack: false } : { region: "top-left" as const, margin: 14 }),
             hideWithGame: true,
           })
         : undefined;
       shown = { session: current, window, groups, cursors, positions, shortcut };
-      if (!masks) armory.show({ groups, positions, native });
+      if (!strip) armory.show({ groups, positions, native, bootBindings: current.bootsEnabled ? bootBindings : [] });
+    }
+    if (current.bootToggle) {
+      if (settings.get("boots_carousel")) toggleBoots(current.bootToggle);
+      current.bootToggle = null;
     }
     const cursors = [...shown.cursors];
     const positions = [...shown.positions];
@@ -226,8 +245,8 @@ export function startHoldControls(
       const shortcut = isShortcut(group.id);
       // Ranged weapons and spells share the same native slot. A one-item group can reclaim it.
       if (next === cursor && (!shortcut || shown.shortcut === item.actor)) continue;
-      if (group.id === "masks") {
-        current.mask = item.equipped ? null : item;
+      if (strip) {
+        current.choice = item.equipped ? null : { group: group.id, item };
       } else if (native && !assignCarouselItem(group.id, item)) continue;
       if (isShortcut(group.id)) {
         shown.shortcut = item.actor;
@@ -245,17 +264,22 @@ export function startHoldControls(
       changed = true;
     }
     if (finished) {
-      if (native && current.mask) assignCarouselItem("masks", current.mask);
+      if (native && current.choice) assignCarouselItem(current.choice.group, current.choice.item);
       clearPanel();
       return;
     }
     if (changed) {
       shown.cursors = cursors;
       shown.positions = positions;
-      if (masks) {
-        shown.window?.update(<MaskCarousel items={shown.groups[0]?.items ?? []} position={positions[0] ?? null} />);
+      if (strip) {
+        shown.window?.update(<GearCarousel items={shown.groups[0]?.items ?? []} position={positions[0] ?? null} />);
       } else {
-        armory.show({ groups: shown.groups, positions, native });
+        armory.show({
+          groups: shown.groups,
+          positions,
+          native,
+          bootBindings: current.bootsEnabled ? bootBindings : [],
+        });
       }
     }
   }
@@ -274,7 +298,7 @@ export function startHoldControls(
       claimant("input.pad") !== null
     ) {
       session = null;
-      completedMask = null;
+      completed = null;
       return;
     }
 
@@ -299,7 +323,9 @@ export function startHoldControls(
           active: false,
           stickReady: false,
           steps: [],
-          mask: null,
+          bootsEnabled: false,
+          bootToggle: null,
+          choice: null,
         };
       }
     }
@@ -309,10 +335,9 @@ export function startHoldControls(
     const { button, kind } = current.binding;
     if (!buttons[button]) {
       if (!current.active) {
-        const equippedRanged = kind === "armory" && equipOnTap?.(button);
-        // Give the tap back to the game if Armory could not equip a ranged weapon.
-        if (!equippedRanged) draft.buttons[button] = true;
-      } else if (kind === "masquerade") completedMask = current;
+        const handled = kind === "armory" && equipOnTap?.(button, bootBindings);
+        if (!handled) draft.buttons[button] = true;
+      } else if (kind === "masquerade" || current.bootToggle) completed = current;
       session = null;
       return;
     }
@@ -322,10 +347,11 @@ export function startHoldControls(
     if (!wasActive && now() - current.startedAt >= HOLD_MS) {
       current.active = true;
       current.stickReady = neutral(draft.right);
+      current.bootsEnabled = kind === "armory" && readArmoryBoots().length > 0;
     }
     if (!current.active) return;
 
-    if (kind === "masquerade") {
+    if (kind !== "armory") {
       draft.buttons.zl = false;
       draft.buttons.zr = false;
       if (wasActive && previous) {
@@ -334,6 +360,13 @@ export function startHoldControls(
         if (left !== right) current.steps.push({ group: "masks", direction: left ? -1 : 1 });
       }
     } else {
+      if (current.bootsEnabled) {
+        for (const { button } of bootBindings) draft.buttons[button] = false;
+        if (wasActive && previous) {
+          const pressed = bootBindings.filter(({ button }) => buttons[button] && !previous[button]);
+          if (pressed.length === 1 && pressed[0]) current.bootToggle = pressed[0].actor;
+        }
+      }
       const stick = { ...draft.right };
       draft.right.x = 0;
       draft.right.y = 0;
@@ -354,6 +387,12 @@ export function startHoldControls(
 
   function sync() {
     const configured = settings.get("carousel_hold_controls") ? configuredBindings() : [];
+    const armoryHold = configured.find(({ kind }) => kind === "armory");
+    const bootEntries = armoryHold && settings.get("boots_carousel") ? configuredArmoryBootBindings() : [];
+    bootBindings = bootEntries.filter(
+      ({ actor, button }) =>
+        button !== armoryHold?.button && !bootEntries.some((other) => other.actor !== actor && other.button === button),
+    );
     const sharedTap = equipOnTap && armoryTapButton(settings.get("equip_arrow_shortcut").pad);
     for (const entry of registered) entry.remove();
     // The ranged shortcut setting already lists a shared tap-and-hold button.
@@ -362,12 +401,35 @@ export function startHoldControls(
       .map(({ kind, button }) =>
         keybinds.add({ id: `${kind}Hold`, label: `Hold for ${CAROUSELS[kind].title}`, pad: button }),
       );
+    for (const { actor, button, label } of bootEntries) {
+      registered.push(keybinds.add({ id: actor, label, pad: button }));
+    }
     bindings = permissions.has("input.write") ? configured : [];
+    const held = session?.binding;
+    if (held && !bindings.some(({ kind, button }) => kind === held.kind && button === held.button)) {
+      session = null;
+      completed = null;
+      clearPanel();
+    }
+    if (shown?.session.binding.kind === "armory") {
+      armory.show({
+        groups: shown.groups,
+        positions: shown.positions,
+        native: canChangeCarousel("armory"),
+        bootBindings: shown.session.bootsEnabled ? bootBindings : [],
+      });
+    }
     armoryFiltersWheel =
       has("items.setQuickSelectHidden") &&
       bindings.some(({ kind }) => kind === "armory") &&
       canChangeCarousel("armory");
-    syncWheel();
+    armoryControlsBoots =
+      bootBindings.length > 0 &&
+      bindings.some(({ kind }) => kind === "armory") &&
+      supportsBootsControls() &&
+      permissions.has("items.read") &&
+      permissions.has("state.write");
+    syncOverrides(state());
     if (bindings.length) {
       filter ??= pad.intercept(route);
       render ??= update.on(draw);
@@ -378,7 +440,7 @@ export function startHoldControls(
       render = undefined;
       prior = undefined;
       session = null;
-      completedMask = null;
+      completed = null;
       clearPanel();
     }
   }
@@ -387,7 +449,7 @@ export function startHoldControls(
     {
       id: "enableCarouselHolds",
       label: "Enable carousel hold controls",
-      help: "Enable the configured D-pad holds to open Armory and Masquerade.",
+      help: "Enable the configured holds for Armory and Masquerade.",
     },
     () => {
       const configured = configuredBindings();
@@ -406,12 +468,18 @@ export function startHoldControls(
   );
   settings.changed.on([...HOLD_SETTINGS], sync);
   permissions.changed.on(({ permission, granted }) => {
-    if (permission === "items.read" && !granted) {
+    if ((permission === "items.read" || permission === "ui.hud") && !granted) {
       session = null;
-      completedMask = null;
+      completed = null;
       clearPanel();
     }
-    if (permission === "input.write" || permission === "state.write" || permission === "items.read") sync();
+    if (
+      permission === "input.write" ||
+      permission === "state.write" ||
+      permission === "items.read" ||
+      permission === "ui.hud"
+    )
+      sync();
   });
   sync();
 }

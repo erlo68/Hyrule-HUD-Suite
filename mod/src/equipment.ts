@@ -1,6 +1,8 @@
 // Equipment used by Hyrule Armory and Hyrule Masquerade, originally by PixelSage.
 import { has, UnknownNameError } from "longshot";
 import { flags, state } from "longshot/game";
+import * as items from "longshot/items";
+import permissions from "longshot/permissions";
 
 export const SWORDS: Readonly<Record<string, string>> = {
   Weapon_Sword_Kokiri: "Kokiri Sword",
@@ -28,6 +30,10 @@ export const ARROWS: Readonly<Record<string, string>> = {
 };
 export const SLINGSHOT = "Weapon_Range_SlingShot";
 export const DEKU_SEEDS = "Item_DekuSeed";
+export const LENS_OF_TRUTH = "Armor_GlassTruth";
+export const HOVER_BOOTS = "Armor_Adult_HoverBoot";
+export const IRON_BOOTS = "Armor_Adult_HeavyBoot";
+export type Boots = typeof HOVER_BOOTS | typeof IRON_BOOTS;
 export const FAIRY_MAGIC: Readonly<Record<string, string>> = {
   Item_DinFire: "Din’s Fire",
   Item_FaroreWind: "Farore’s Wind",
@@ -62,7 +68,7 @@ export function unlockedMasks() {
   }
 }
 
-export type EquipSlot = "EquipWeapon" | "EquipShield" | "EquipArmor" | "EquipHeadArmor";
+export type EquipSlot = "EquipWeapon" | "EquipShield" | "EquipArmor" | "EquipHeadArmor" | "EquipBoot";
 
 export function eligibleAge(actor: string, slot: EquipSlot, age: "child" | "adult" | null): boolean {
   if (slot === "EquipHeadArmor" || actor === DEFAULT_TUNIC || actor === "Weapon_Shield_Hylian") return true;
@@ -73,8 +79,8 @@ export function eligibleAge(actor: string, slot: EquipSlot, age: "child" | "adul
 export function readEquipment(slot: EquipSlot): string | null {
   const game = state();
   if (game.mode !== "play" || game.loading) return null;
-  // The flag can still contain the adult tunic while Child Link wears the Kokiri Tunic.
-  if (slot === "EquipArmor" && game.age === "child") return "";
+  // The flags can still contain the adult tunic or boots after changing to Child Link.
+  if ((slot === "EquipArmor" || slot === "EquipBoot") && game.age === "child") return "";
   try {
     const actor = flags.text(`PlayerStatus.${slot}`);
     const stockGear = slot === "EquipWeapon" ? SWORDS : slot === "EquipShield" ? SHIELDS : null;
@@ -84,4 +90,44 @@ export function readEquipment(slot: EquipSlot): string | null {
     if (error instanceof UnknownNameError) return null;
     throw error;
   }
+}
+
+export function supportsBootsControls() {
+  return (
+    has("game.flags.text") &&
+    has("items.held") &&
+    has("items.equipmentEligible") &&
+    has("items.setEquipment") &&
+    has("items.equipmentWorn") &&
+    has("items.setEquipmentWorn")
+  );
+}
+
+export function readArmoryBoots() {
+  const game = state();
+  if (
+    game.mode !== "play" ||
+    game.loading ||
+    game.age !== "adult" ||
+    !supportsBootsControls() ||
+    !permissions.has("items.read") ||
+    !permissions.has("state.write")
+  )
+    return [];
+
+  const assigned = readEquipment("EquipBoot");
+  const worn = items.equipmentWorn("boots");
+  if (assigned === null || worn === null) return [];
+  return [HOVER_BOOTS, IRON_BOOTS]
+    .filter((actor) => (items.held(actor) ?? 0) > 0)
+    .map((actor) => ({ actor, worn: worn && assigned === actor }));
+}
+
+export function toggleBoots(actor: Boots) {
+  const choice = readArmoryBoots().find((boot) => boot.actor === actor);
+  if (!choice) return false;
+  if (choice.worn) return items.setEquipmentWorn("boots", false);
+  if (items.equipmentEligible("boots", actor) !== true) return false;
+  const assigned = readEquipment("EquipBoot");
+  return (assigned === actor || items.setEquipment("boots", actor)) && items.setEquipmentWorn("boots", true);
 }
