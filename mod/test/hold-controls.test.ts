@@ -1,6 +1,8 @@
 import * as items from "longshot/items";
 import type { FakeGame, Tests, UiTreeNode } from "longshot/testing";
 import { snapshotCarousel } from "../src/carousels.tsx";
+import { bootButtonLabel } from "../src/boots-controls.ts";
+import { dpadOverride, supportsDpadHud } from "../src/dpad-hud.ts";
 import { setMaskShopStage } from "./mask-shop-fixture.ts";
 
 function start(game: FakeGame, age: "child" | "adult" = "adult") {
@@ -58,7 +60,41 @@ export default {
     assert.equal(game.faults.length, 0);
   },
 
-  "holding Up slides the mask cards above the D-pad and restores the triggers on release": async (game, assert) => {
+  "an empty ranged tap reaches native Boots when Armory cannot toggle the assigned pair": async (game, assert) => {
+    const iron = "Armor_Adult_HeavyBoot";
+    start(game).grant("state.write").setHeld(iron, 1);
+    equipment(game, "EquipBoot", iron);
+
+    for (const [enabled, button, replay] of [
+      [true, 2, false],
+      [false, 2, true],
+      [true, 0, true],
+      [true, 2, false],
+    ] as const) {
+      game.setSetting("boots_carousel", enabled).setSetting("iron_boots_button", button);
+      await game.frames(2);
+      game.input.setPad({ buttons: { dpadDown: true } });
+      await game.frames(3);
+      assert.equal(game.input.gameReads.buttons.dpadDown, false, "the press can still become an Armory hold");
+      game.input.setPad({ buttons: { dpadDown: false } });
+      await game.frames(1);
+      assert.equal(game.input.gameReads.buttons.dpadDown, replay, `Boots enabled=${enabled}, binding=${button}`);
+      await game.frames(1);
+      assert.equal(game.input.gameReads.buttons.dpadDown, false);
+    }
+
+    game.setSetting("boots_carousel", false).setHeld("Weapon_Range_Bow", 1).setHeld("Item_Arrow_Normal", 20);
+    await game.frames(2);
+    game.input.setPad({ buttons: { dpadDown: true } });
+    await game.frames(3);
+    game.input.setPad({ buttons: { dpadDown: false } });
+    await game.frames(1);
+    assert.equal(items.nativeItemSelected("Weapon_Range_Bow"), true, "a usable bow still gets the tap");
+    assert.equal(game.input.gameReads.buttons.dpadDown, false);
+    assert.equal(game.faults.length, 0);
+  },
+
+  "holding Up slides the mask cards, follows picture size, and restores triggers on release": async (game, assert) => {
     game.grant("input.write", "items.read").enterMap("test-field", { age: "child" });
     game.ui.host(game.manifest.id, "settings", { width: 2520, height: 1080 });
     setMaskShopStage(game, "Step05_Hint");
@@ -78,10 +114,13 @@ export default {
     await game.frames(12);
     const layout = game.ui.layout(root);
     const [leftOffset, topOffset] = game.ui.look(root).translate;
-    assert.ok(
-      layout.x + leftOffset > 130 && layout.x + leftOffset + layout.width < 400,
-      "clear of the stock mask at 21:9",
-    );
+    const left = layout.x + leftOffset;
+    if (supportsDpadHud) {
+      // The test host has no native HUD draw, so the strip uses the scaled D-pad centre.
+      assert.ok(Math.abs(left + layout.width / 2 - (110 * 2520) / 1920) < 1, "centred over D-pad Up at 21:9");
+    } else {
+      assert.ok(left > 130 && left + layout.width < 400, "clear of the stock mask at 21:9");
+    }
     assert.ok(layout.y + topOffset > 100 && layout.y + topOffset + layout.height < 255, "above the D-pad");
     const cards = nodes.filter(
       (node) => node.root === root.id && nodes.some((child) => child.kind === "Icon" && child.parent === node.id),
@@ -95,6 +134,15 @@ export default {
       assert.deepEqual(game.ui.look(card).background, clear, "the masks have transparent cards");
       const { width, height } = game.ui.layout(card);
       assert.equal(width, height, "the mask card is square");
+    }
+
+    for (const width of [1920, 2520]) {
+      game.ui.host(game.manifest.id, "settings", { width, height: 1080 });
+      await game.frames(24);
+      const expectedOffset = leftOffset + (110 * (width - 2520)) / 1920;
+      const actualOffset = game.ui.look(root).translate[0];
+      assert.ok(Math.abs(actualOffset - expectedOffset) < 1, `Masquerade follows the ${width}px picture`);
+      assert.equal(game.ui.look(keaton).translate[0], 0, "resizing keeps the selected mask centered in the carousel");
     }
 
     game.input.setPad({ buttons: { zr: true } });
@@ -123,13 +171,189 @@ export default {
     assert.equal(game.writes.length, 0);
   },
 
+  "D-pad overrides can restore the boots and mask icons independently": async (game, assert) => {
+    start(game).setSetting("boots_carousel", false);
+    await game.frames(2);
+    const boots = dpadOverride("dpadDown");
+    const mask = dpadOverride("dpadUp");
+    boots.setHidden(true);
+    mask.setHidden(true);
+    assert.equal(boots.hidden, supportsDpadHud);
+    assert.equal(mask.hidden, supportsDpadHud);
+    mask.setHidden(false);
+    assert.equal(mask.hidden, false);
+    assert.equal(boots.hidden, supportsDpadHud);
+    boots.setHidden(false);
+    assert.equal(boots.hidden, false);
+    assert.equal(boots.anchor(), null);
+    assert.equal(game.writes.length, 0);
+    assert.equal(game.faults.length, 0);
+  },
+
+  "Armory toggles owned boots with the triggers and keeps each pair in its corner": async (game, assert) => {
+    const iron = "Armor_Adult_HeavyBoot";
+    const hover = "Armor_Adult_HoverBoot";
+    const slot = "PlayerStatus.EquipBoot";
+    start(game).grant("state.write").setSetting("hyrule_armory", false);
+    game.ui.host(game.manifest.id, "settings", { width: 2520, height: 1080 });
+    const bootIcon = (actor: string) => game.ui.image(`item:${actor}`);
+    const bootSlot = (actor: string, idle = false) => {
+      bootIcon(actor);
+      const pitch = idle ? 42 : 84;
+      const expectedX = actor === hover ? -pitch : pitch;
+      const slot = game.ui.nodes("hud").find((node) => {
+        const [x, y] = game.ui.look(node).translate;
+        return node.kind === "Box" && x === expectedX && y === (idle ? -42 : 6);
+      });
+      if (!slot) throw new Error(`Missing boots slot for ${actor}`);
+      return slot;
+    };
+    const opacity = (actor: string) => game.ui.look(cardAt(game, bootSlot(actor))).opacity;
+
+    game.setHeld(iron, 1);
+    await game.frames(2);
+    game.input.setPad({ buttons: { rs: true, zl: true } });
+    await game.frames(2);
+    assert.equal(game.input.gameReads.buttons.rs, true);
+    assert.equal(game.input.gameReads.buttons.zl, true);
+    assert.throws(() => bootIcon(iron));
+
+    game.input.setPad({ buttons: { rs: false, zl: false, dpadDown: true } });
+    await game.frames(24);
+    assert.throws(() => bootIcon(hover), undefined, "unowned Hover Boots stay hidden");
+    assert.ok(opacity(iron) < 0.5);
+    game.input.setPad({ buttons: { zl: true } });
+    await game.frames(3);
+    assert.equal(game.input.gameReads.buttons.zl, false);
+    assert.equal(items.equipmentWorn("boots"), false);
+    game.input.setPad({ buttons: { zl: false } });
+    game.setHeld(hover, 1);
+    await game.frames(12);
+    const [left, hoverY] = game.ui.look(bootSlot(hover)).translate;
+    const [right, ironY] = game.ui.look(bootSlot(iron)).translate;
+    assert.ok(left < 0 && right > 0 && hoverY === ironY);
+    assert.ok(opacity(hover) < 0.5);
+
+    for (const [trigger, actor, worn] of [
+      ["zr", iron, true],
+      ["zl", hover, true],
+      ["zl", hover, false],
+      ["zr", iron, true],
+      ["zr", iron, false],
+    ] as const) {
+      game.input.setPad({ buttons: { [trigger]: true } });
+      await game.frames(16);
+      assert.equal(game.input.gameReads.buttons[trigger], false);
+      assert.equal(game.flag(slot), actor);
+      assert.equal(items.equipmentWorn("boots"), worn, "holding a trigger only toggles once");
+      assert.equal(opacity(actor) > 0.9, worn);
+      assert.ok(opacity(actor === iron ? hover : iron) < 0.5);
+      game.input.setPad({ buttons: { [trigger]: false } });
+      await game.frames(2);
+    }
+    game.input.setPad({ buttons: { dpadDown: false, zl: true, zr: true } });
+    await game.frames(2);
+    assert.equal(game.input.gameReads.buttons.zl, true);
+    assert.equal(game.input.gameReads.buttons.zr, true);
+    assert.throws(() => bootIcon(iron));
+    assert.throws(() => bootIcon(hover));
+
+    game.setSetting("hyrule_armory", true);
+    await game.frames(16);
+    const idleIron = bootSlot(iron, true);
+    const idleHover = bootSlot(hover, true);
+    assert.equal(game.ui.look(idleIron).scale, 0.5);
+    assert.equal(game.ui.look(idleHover).scale, 0.5);
+    assert.equal(items.setEquipmentWorn("boots", true), true);
+    await game.frames(14);
+    assert.equal(game.ui.look(cardAt(game, idleIron)).opacity, 1);
+    assert.ok(game.ui.look(cardAt(game, idleHover)).opacity < 0.5);
+    assert.equal(items.setEquipmentWorn("boots", false), true);
+
+    game.setHeld("Weapon_Range_Bow", 1);
+    for (const arrows of [0, 20]) {
+      game.setHeld("Item_Arrow_Normal", arrows);
+      game.input.setPad({ buttons: { dpadDown: true, zl: false, zr: false } });
+      await game.frames(3);
+      game.input.setPad({ buttons: { dpadDown: false } });
+      await game.frames(2);
+      assert.equal(game.input.gameReads.buttons.dpadDown, false, "the ranged shortcut keeps the tap");
+      assert.equal(game.flag(slot), iron);
+      assert.equal(items.equipmentWorn("boots"), false);
+      assert.equal(items.nativeItemSelected("Weapon_Range_Bow"), arrows > 0);
+    }
+
+    game.setState({ age: "child" });
+    game.input.setPad({ buttons: { dpadDown: true } });
+    await game.frames(16);
+    game.input.setPad({ buttons: { zl: true, zr: true } });
+    await game.frames(2);
+    assert.throws(() => bootIcon(iron));
+    assert.equal(game.input.gameReads.buttons.zl, true, "Child Link keeps the triggers");
+    assert.equal(game.input.gameReads.buttons.zr, true);
+    assert.equal(game.faults.length, 0);
+  },
+
+  "Armory shows boot button caps only while held and uses the reassigned controller buttons": async (game, assert) => {
+    const hover = "Armor_Adult_HoverBoot";
+    const iron = "Armor_Adult_HeavyBoot";
+    start(game)
+      .grant("state.write", "input.read")
+      .setSetting("hyrule_armory", true)
+      .setSetting("hover_boots_button", 3)
+      .setSetting("iron_boots_button", 8)
+      .setHeld(hover, 1)
+      .setHeld(iron, 1);
+    const prompts = () => game.ui.nodes("hud").filter((node) => node.kind === "ButtonPrompt");
+    await game.frames(2);
+    assert.equal(prompts().length, 0);
+    assert.equal(bootButtonLabel("l", "ps5"), "L1");
+    assert.equal(bootButtonLabel("y", "ps5"), "△");
+
+    game.input.setPad({ buttons: { dpadDown: true } });
+    await game.frames(24);
+    assert.equal(prompts().length, 2);
+    game.input.setPad({ buttons: { zl: true, zr: true } });
+    await game.frames(2);
+    assert.equal(game.input.gameReads.buttons.zl, true);
+    assert.equal(game.input.gameReads.buttons.zr, true);
+    assert.equal(items.equipmentWorn("boots"), false);
+    game.input.setPad({ buttons: { zl: false, zr: false, l: true } });
+    await game.frames(4);
+    assert.equal(game.input.gameReads.buttons.l, false);
+    assert.equal(game.flag("PlayerStatus.EquipBoot"), hover);
+    game.input.setPad({ buttons: { l: false, y: true } });
+    await game.frames(4);
+    assert.equal(game.input.gameReads.buttons.y, false);
+    assert.equal(game.flag("PlayerStatus.EquipBoot"), iron);
+    assert.equal(items.equipmentWorn("boots"), true);
+
+    game.setSetting("iron_boots_button", 3);
+    game.input.setPad({ buttons: { y: false, l: false } });
+    await game.frames(2);
+    assert.equal(prompts().length, 0, "a duplicate assignment disables both prompts");
+    game.input.setPad({ buttons: { l: true } });
+    await game.frames(2);
+    assert.equal(game.input.gameReads.buttons.l, true);
+    assert.equal(game.flag("PlayerStatus.EquipBoot"), iron);
+
+    game.setSetting("iron_boots_button", 13);
+    await game.frames(2);
+    assert.equal(prompts().length, 1, "the Armory hold button cannot also toggle boots");
+    game.input.setPad({ buttons: { dpadDown: false } });
+    await game.frames(2);
+    assert.equal(prompts().length, 0);
+    assert.equal(game.input.gameReads.buttons.l, true);
+    assert.equal(game.faults.length, 0);
+  },
+
   "holding Down previews all five groups without native eligibility and assignment hooks": async (game, assert) => {
     game.removeFeature("items.equipmentEligible");
     game.removeFeature("items.nativeItemEligible");
     game.removeFeature("items.nativeItemSelected");
     game.removeFeature("items.setEquipment");
     start(game).setSetting("hyrule_armory", false);
-    game.ui.host(game.manifest.id, "settings", { width: 2520, height: 1080 });
+    game.ui.host(game.manifest.id, "settings", { width: 1920, height: 1080 });
     equipment(game, "EquipWeapon", "Weapon_Sword_Master");
     equipment(game, "EquipShield", "Weapon_Shield_Hylian");
     equipment(game, "EquipArmor", "");
@@ -162,6 +386,9 @@ export default {
     const hud = nodes.find((node) => node.id === swords.parent);
     if (!hud) throw new Error("Missing Armory HUD");
     const [hudX] = game.ui.look(hud).translate;
+    const centreLayout = game.ui.layout(magic);
+    const dpadX = centreLayout.x + centreLayout.width / 2 + hudX + game.ui.look(magic).translate[0];
+    assert.ok(Math.abs(dpadX - 107) < 1, "the 16:9 Armory aligns with the measured native D-pad");
     const swordCards = nodes
       .filter((node) => node.parent === swords.id)
       .sort((a, b) => game.ui.look(a).translate[0] - game.ui.look(b).translate[0]);
@@ -169,9 +396,16 @@ export default {
     if (!kokiriSword || !biggoron) throw new Error("Missing alternative swords");
     const restrictedSword = game.ui.look(kokiriSword).opacity;
     assert.ok(restrictedSword > 0 && restrictedSword < 0.5, "owned but wrong age");
+    const swordLayout = game.ui.layout(kokiriSword);
+    const swordLook = game.ui.look(swords);
     const swordEdge =
-      game.ui.layout(kokiriSword).x + hudX + game.ui.look(swords).translate[0] + game.ui.look(kokiriSword).translate[0];
+      swordLayout.x +
+      swordLayout.width / 2 +
+      hudX +
+      swordLook.translate[0] +
+      (game.ui.look(kokiriSword).translate[0] - swordLayout.width / 2) * swordLook.scale;
     assert.ok(swordEdge >= 0, "the rear sword fits");
+    assert.equal(game.ui.look(magic).translate[0], 0, "the left stack does not push the centre to the right");
     const actors = snapshotCarousel("armory", false).flatMap((group) => group.items.map((item) => item.actor));
     for (const actor of ["Armor_Adult_Goron", "Item_Arrow_Ice", "Item_FaroreWind", "Weapon_Shield_Deku"]) {
       assert.ok(!actors.includes(actor), `${actor} has not been unlocked`);
@@ -181,7 +415,7 @@ export default {
     const fire = cardAt(game, arrows, 0, 10);
     const light = cardAt(game, arrows, 0, 20);
     const normal = cardAt(game, arrows);
-    assert.ok(!game.ui.nodes("hud").some((node) => node.parent === magic.id), "an unassigned spell stays hidden");
+    assert.ok(game.ui.look(cardAt(game, magic)).opacity < 0.5, "an owned but unassigned spell is dimmed");
 
     await flick(game, -0.9, 0);
     assert.equal(cardAt(game, swords, 0).id, biggoron.id, "left moves to the eligible sword");
@@ -283,10 +517,14 @@ export default {
     assert.throws(() => game.ui.image(`item:${sword}`));
     assert.throws(() => game.ui.image(`item:${shield}`));
     game.setSetting("armory_unequip_slots", false);
-    await game.frames(2);
-    const [, hiddenShield, hiddenSword] = armoryStrips(game);
-    for (const slot of [hiddenSword, hiddenShield]) {
-      if (slot) assert.ok(!game.ui.nodes("hud").some((node) => node.parent === slot.id));
+    await game.frames(14);
+    const [, idleShield, idleSword] = armoryStrips(game);
+    for (const [slot, actor] of [
+      [idleSword, sword],
+      [idleShield, shield],
+    ] as const) {
+      assert.equal(game.ui.image(`item:${actor}`).src, `item:${actor}`);
+      assert.ok(game.ui.look(cardAt(game, slot)).opacity < 0.5, "owned gear replaces a disabled empty marker");
     }
 
     game.setSetting("armory_unequip_slots", true);
@@ -328,7 +566,7 @@ export default {
     game.input.setPad({ buttons: { dpadDown: true } });
     await game.frames(28);
     const [expanded] = armoryStrips(game);
-    assert.ok(expanded && game.ui.look(expanded).scale === 1);
+    assert.ok(expanded && game.ui.look(expanded).scale > 0.5);
 
     game.setState({ age: "child" });
     await game.frames(16);
@@ -337,10 +575,15 @@ export default {
     assert.throws(() => game.ui.image(`item:${adultTunic}`));
     assert.throws(() => game.ui.image(`item:${fireArrow}`));
     assert.equal(game.ui.image(`item:${slingshot}`).src, `item:${slingshot}`);
-    assert.throws(() => game.ui.image(`item:${din}`));
+    assert.equal(
+      game.ui.image(`item:${din}`).src,
+      `item:${din}`,
+      "the owned spell fills Child Link's empty magic slot",
+    );
     assert.equal(game.ui.image(`item:${defaultTunic}`).src, `item:${defaultTunic}`);
     const [idle, emptyShield, emptySword] = armoryStrips(game);
     assert.ok(idle && game.ui.look(idle).scale === 0.5, "old hold closed on an age change in the same map");
+    assert.ok(game.ui.look(cardAt(game, idle)).opacity < 0.5, "the Child Link fallback spell is dimmed");
     assert.ok(cardAt(game, emptyShield));
     assert.ok(cardAt(game, emptySword));
     equipment(game, "EquipWeapon", childSword);
@@ -434,6 +677,63 @@ export default {
     }
   },
 
+  "idle Armory shows one owned item in a category without an equipped choice": async (game, assert) => {
+    start(game)
+      .grant("state.write")
+      .setSetting("hyrule_armory", true)
+      .setHeld("Weapon_Sword_Master", 1)
+      .setHeld("Weapon_Shield_Mirror", 1)
+      .setHeld("Weapon_Range_Bow", 1)
+      .setHeld("Item_NayruLove", 1);
+    equipment(game, "EquipWeapon", "");
+    equipment(game, "EquipShield", "");
+    equipment(game, "EquipArmor", "");
+    await game.frames(20);
+    const [magic, shield, sword, armor, ranged] = armoryStrips(game);
+    for (const [slot, actor] of [
+      [magic, "Item_NayruLove"],
+      [shield, "Weapon_Shield_Mirror"],
+      [sword, "Weapon_Sword_Master"],
+      [ranged, "Item_Arrow_Normal"],
+    ] as const) {
+      assert.equal(game.ui.image(`item:${actor}`).src, `item:${actor}`);
+      assert.ok(game.ui.look(cardAt(game, slot)).opacity < 0.5, `${actor} is dimmed`);
+    }
+    assert.equal(game.ui.look(cardAt(game, armor)).opacity, 1, "the native default tunic stays equipped");
+    assert.equal(game.flag("PlayerStatus.EquipWeapon"), "");
+    assert.equal(items.nativeItemSelected("Item_NayruLove"), false);
+    assert.equal(items.nativeItemSelected("Weapon_Range_Bow"), false);
+
+    game.setHeld("Weapon_Shield_Hylian", 1);
+    equipment(game, "EquipShield", "Weapon_Shield_Hylian");
+    game.setSetting("armory_unequip_slots", true);
+    await game.frames(14);
+    assert.equal(game.ui.image("item:Weapon_Shield_Hylian").src, "item:Weapon_Shield_Hylian");
+    assert.throws(() => game.ui.image("item:Weapon_Shield_Mirror"));
+    assert.throws(
+      () => game.ui.image("item:Weapon_Sword_Master"),
+      undefined,
+      "an explicit empty slot keeps its marker",
+    );
+  },
+
+  "idle Armory stays centered on the D-pad when the picture changes aspect ratio": async (game, assert) => {
+    start(game).grant("state.write").setSetting("hyrule_armory", true);
+    equipment(game, "EquipArmor", "Armor_Adult_Normal");
+
+    for (const width of [1920, 2520, 1920]) {
+      game.ui.host(game.manifest.id, "settings", { width, height: 1080 });
+      await game.frames(24);
+      const [magic] = armoryStrips(game);
+      const hud = game.ui.nodes("hud").find((node) => node.id === magic?.parent);
+      if (!magic || !hud) throw new Error("Missing Armory HUD");
+      const layout = game.ui.layout(magic);
+      const center = layout.x + layout.width / 2 + game.ui.look(hud).translate[0];
+      assert.ok(Math.abs(center - (107 * width) / 1920) < 1, `Armory center follows the ${width}px picture`);
+    }
+    assert.equal(game.faults.length, 0);
+  },
+
   "Armory retains both shortcuts at 21:9 and doubles its square cards only while held": async (game, assert) => {
     start(game).grant("state.write").setSetting("hyrule_armory", true);
     game.ui.host(game.manifest.id, "settings", { width: 2520, height: 1080 });
@@ -456,6 +756,11 @@ export default {
       scale: idleScale,
       translate: [idleX],
     } = game.ui.look(magic);
+    const hud = game.ui.nodes("hud").find((node) => node.id === magic.parent);
+    if (!hud) throw new Error("Missing Armory HUD");
+    const centreLayout = game.ui.layout(magic);
+    const dpadX = centreLayout.x + centreLayout.width / 2 + game.ui.look(hud).translate[0] + idleX;
+    assert.ok(Math.abs(dpadX - (107 * 2520) / 1920) < 1, "the 21:9 Armory aligns with the measured native D-pad");
     assert.equal(game.ui.image("item:Item_DinFire").src, "item:Item_DinFire");
     assert.equal(game.ui.image("item:Item_Arrow_Fire").src, "item:Item_Arrow_Fire");
     assert.throws(() => game.ui.image("item:Item_Arrow_Normal"), undefined, "idle hides alternate arrows");
@@ -467,7 +772,7 @@ export default {
     const { width, height } = game.ui.layout(cardAt(game, magic));
     assert.equal(width, height);
     const [x, y] = game.ui.look(magic).translate;
-    assert.equal(x - idleX, 2, "the idle centre accounts for the stock D-pad offset");
+    assert.equal(x, idleX, "the idle and expanded Armory share the D-pad centre");
     const gap = game.ui.look(shields).translate[0] - x;
     assert.ok(gap > width && gap < width + 10, "the cards almost touch");
     assert.equal(x - game.ui.look(swords).translate[0], gap);
@@ -665,7 +970,7 @@ export default {
     await game.frames(15);
     assert.equal(game.input.gameReads.buttons.dpadDown, true, "duplicate holds are inactive");
     assert.equal(armoryStrips(game).length, 0);
-    assert.doesNotMatch(game.ui.text(), /No masks available/);
+    assert.doesNotMatch(game.ui.text(), /No headgear available/);
 
     game.input.setPad({ buttons: { dpadDown: false } });
     game.setSetting("mask_hold_button", 0);
@@ -711,10 +1016,10 @@ export default {
     assert.equal(game.prompts.length, 0);
     game.input.setPad({ buttons: { dpadUp: true } });
     await game.frames(15);
-    assert.match(game.ui.text(), /No masks available/);
+    assert.match(game.ui.text(), /No headgear available/);
     game.setSetting("carousel_hold_controls", false);
     await game.frames(2);
-    assert.doesNotMatch(game.ui.text(), /No masks available/);
+    assert.doesNotMatch(game.ui.text(), /No headgear available/);
     assert.equal(game.input.gameReads.buttons.dpadUp, true);
   },
 } satisfies Tests;

@@ -93,6 +93,34 @@ export default {
     assert.equal(game.grants.length, 0);
   },
 
+  "Masquerade shows the Lens independently of the Mask Shop and highlights its native assignment": async (
+    game,
+    assert,
+  ) => {
+    const lens = "Armor_GlassTruth";
+    game.grant("items.read", "state.write").enterMap("test-field", { age: "child" });
+    game.removeFeature("items.equipmentEligible");
+    setMaskShopStage(game, "NotReady");
+    await game.frames(1);
+    assert.deepEqual(snapshotCarousel("masquerade"), []);
+
+    game.setHeld(lens, 1);
+    await game.frames(1);
+    const unlocked = snapshotCarousel("masquerade")[0];
+    assert.deepEqual(
+      unlocked?.items.map(({ actor, eligible }) => [actor, eligible]),
+      [[lens, false]],
+    );
+
+    game.setState({ age: "adult" });
+    equipment(game, "EquipHeadArmor", lens);
+    await game.frames(1);
+    const assigned = snapshotCarousel("masquerade")[0];
+    assert.equal(assigned?.initialIndex, 0);
+    assert.equal(assigned?.items[0]?.equipped, true);
+    assert.equal(game.writes.length, 0);
+  },
+
   "Armory previews both equipment rows and fits at 21:9": async (game, assert) => {
     game.grant("input.read", "ui.window", "items.read").enterMap("test-field", { age: "adult" });
     game.ui.host(game.manifest.id, "settings", { width: 2520, height: 1080 });
@@ -144,7 +172,7 @@ export default {
     game.input.tapKey("F9");
     await game.frames(2);
     assert.ok(game.ui.window(MASQUERADE)?.open);
-    assert.match(game.ui.text(), /No masks available/);
+    assert.match(game.ui.text(), /No headgear available/);
     game.setSetting("masquerade_carousel", false);
     await game.frames(2);
     assert.equal(game.ui.window(MASQUERADE), null);
