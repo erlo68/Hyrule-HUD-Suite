@@ -4,8 +4,6 @@ Change gear, swap masks and check the time without opening the pause menu. Hyrul
 
 [Download the latest release](https://github.com/erlo68/Hyrule-HUD-Suite/releases/latest) · [PixelSage’s original repositories](https://github.com/pixel-sage-mods) · [Credits and licences](mod/NOTICE.md)
 
-> **0.8.10 preview** — This guide shows the upcoming version on Longshot Nightly **1536**. The latest [public download is v0.8.3](https://github.com/erlo68/Hyrule-HUD-Suite/releases/latest). The boot controls, Slingshot shortcut, Lens of Truth carousel entry and updated D-pad layout are coming in 0.8.10.
-
 ![Adult Link’s HUD while idle, with Masquerade open, and with Armory open showing Hover Boots on the left and Iron Boots on the right](docs/images/adult-carousels.png)
 
 **Hold D-pad Down** to change gear or toggle boots. **Hold D-pad Up** to browse masks and the Lens of Truth. Tap Down for the Slingshot or bow, or tap Up to toggle your assigned mask or Lens.
