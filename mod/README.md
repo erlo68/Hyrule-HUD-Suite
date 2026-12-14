@@ -8,12 +8,20 @@ displays in one `.lsmod`. You can turn each display on or off in **Mods → Hyru
 | [HUD of Time](https://github.com/pixel-sage-mods/hud-of-time) | Game clock with 12- and 24-hour formats, a sun or moon, and a background opacity slider. Starts on in 24-hour format. |
 | [Always-On Rupee Counter](https://github.com/pixel-sage-mods/always-on-rupee-counter) | Current rupees and optional wallet limit, using the game's own rupee icons. Includes a background opacity slider and optional wallet upgrade colors. On by default. |
 | [Hyrule Armory](https://github.com/pixel-sage-mods/hyrule-armory) | Equipped gear, Slingshot or arrow, and selected spell under the D-pad, with a carousel for each category. The idle display starts on. |
-| [Hyrule Masquerade](https://github.com/pixel-sage-mods/hyrule-masquerade) | D-pad mask carousel that follows Happy Mask Shop progress. |
+| [Hyrule Masquerade](https://github.com/pixel-sage-mods/hyrule-masquerade) | D-pad headgear carousel for shop masks and the Lens of Truth once obtained. |
 | [Hyrule Magic](https://github.com/pixel-sage-mods/hyrule-magic) | Infinite Magic with native refill. Starts off. |
 
-The supported displays use Longshot's HUD layout. The clock stacks above the wallet at the bottom left. Both panels
-hide in the pause menu and return in the same order. The player can reposition the displays through **Mods → HUD layout**.
-The Armory idle display needs a Longshot build with `game.flags.text`.
+The clock stacks above the wallet at the bottom left. Both panels hide in the pause menu and return in the same
+order. Reposition these two panels through **Mods → HUD layout**. Armory and Masquerade follow the game's D-pad
+icon positions when available, including when switching between 16:9 and 21:9.
+
+Version **0.8.10** targets Longshot Nightly **1536**. The Armory idle display needs `game.flags.text`. Boots
+controls require Longshot's boots assignment and wear APIs, and Infinite Magic requires the native refill API.
+
+On supported builds, Armory hides the original boots picture while it controls the assigned boots, even with its
+idle display off. Masquerade hides the mask or Lens picture while its carousel or preview is open. Closing
+Masquerade or turning off Armory boots controls restores the corresponding picture. Older builds keep both
+stock icons and use the previous positioning.
 
 The clock and wallet backgrounds start at 60% opacity. The sliders range from 0% (icons and text only) to 100% (the original plate).
 
@@ -25,30 +33,37 @@ changes the mod's contents.
 
 ## Controls
 
-Each display has an optional keyboard or controller shortcut in **Mod Settings**. All shortcuts start unbound.
-Set shortcuts in the suite's settings or in **Mods → Keybinds**. Longshot marks shared keys and controller chords there, including conflicts with
-the base controls. The suite leaves a conflicting key or chord inactive until you resolve the conflict. Each
-shortcut can still use its other binding. Ordinary controller shortcuts leave the buttons available to the game.
+Display and browser shortcuts start unbound. Set them in **Mod Settings** or **Mods → Keybinds**, where Longshot marks
+shared keys and chords, including conflicts with the base controls. The suite disables duplicate bindings for its
+own shortcuts. A shortcut's other binding stays available if it is distinct. Ordinary controller shortcuts leave the
+buttons available to the game.
 
 Carousel hold controls start enabled. Change **Enable carousel hold controls** in Hyrule HUD Suite's Mod Settings or under **Mods → Commands**.
-Use **Masquerade hold button** or **Armory hold button** to change the D-pad direction or turn that hold off.
+Use **Masquerade hold button** or **Armory hold button** to change or disable that hold.
 
-Turn off **Show Armory while idle** to hide the entire Armory display between holds. Tapping the Armory button
-still equips the Slingshot or bow. You can toggle the idle display with its own optional shortcut.
+Turn off **Show Armory while idle** to hide the entire Armory display between holds. You can toggle the idle display with its own optional shortcut.
+An idle category with no selection shows one owned option in a dimmed card. Sword and shield slots keep their empty marker when the optional unequip slots are enabled.
 
-- **D-pad Up** still toggles the assigned mask when tapped. Hold it for 200 ms to open the animated Masquerade
-  carousel near the D-pad HUD. On current Longshot builds it sits beside the existing mask icon when one is assigned.
-  Use **LT / RT** to slide between carried masks. Masks unlocked at the shop are dimmed
-  until borrowed. Release Up to equip the chosen mask, restore the triggers, and return to the game's single equipped-mask icon.
+- **D-pad Up** toggles the assigned mask or Lens when tapped. Hold it for 200 ms to open the animated Masquerade
+  carousel near the D-pad HUD. Use **LT / RT** to browse headgear and release Up to assign the selection and restore
+  the triggers. Masks unlocked at the shop are dimmed until borrowed. A build with Lens support in the accessory API
+  can assign the Lens from Masquerade.
 - **Equip Slingshot or bow** defaults to **D-pad Down** and has its own keyboard or controller binding. A tap equips
-  Child Link’s Slingshot or Adult Link’s bow with the saved arrow type. The bow defaults to normal arrows. The bottom slot
-  shows the Slingshot as soon as Child Link obtains it, even with a spell selected. Hold the Armory button for 200 ms to
+  Child Link’s Slingshot or Adult Link’s bow with the saved arrow type when there is ammunition. The bow defaults to normal arrows.
+  The bottom slot shows the Slingshot as soon as Child Link obtains it, even with a spell selected. When the ranged shortcut
+  shares the Down hold and the ranged weapon is unavailable, the tap reaches the game unless Armory has a working control
+  for the assigned boots. Hold the Armory button for 200 ms to
   expand the HUD. The **right stick** selects swords on the left, tunics above, shields on the right, and the Slingshot
   or arrows below. Click **R3** to cycle fairy magic in the center.
-  The square cards grow to twice their idle size, available gear stacks outward, and magic shows one spell.
+  The square cards grow as space allows, available gear stacks outward, and magic shows one spell.
   Armory remembers Adult Link’s last arrow and each age’s last spell for the loaded save. The game uses one shared Quick Select slot.
   Return the stick to neutral between flicks. Each valid step equips its choice. Releasing Down
   shrinks the cards and restores normal camera and R3 input. The left stick remains available for movement.
+- **Armory boots controls** starts enabled on compatible builds. The default buttons are **LT** for Hover Boots and **RT** for Iron Boots
+  while Armory is open. The acquired pairs appear at the top left and right, respectively, and shrink with the idle HUD. Press the same trigger
+  again to take that pair off. Its icon dims and the native assignment is preserved. Release Armory's hold button
+  to restore the controller's usual bindings. Reassign either button in Mod Settings. Armory shows the chosen
+  buttons beside the Boots cards while open. A binding shared by both pairs or with the Armory hold button is inactive.
 
 Armory shows unlocked gear. It dims and skips gear that Link cannot use at the moment,
 such as age-restricted equipment or ranged gear when ammunition runs out. With native Armory holds active, the bow,
@@ -62,26 +77,25 @@ when Link changes age.
 The carousel uses the stock game’s equipment actor IDs. Mods that replace those actors share their existing
 slots. Equipment added under new actor IDs needs explicit carousel support.
 
-Native assignments and magic refill require the hooks in [Longshot PR #3624](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/3624).
-On builds without those hooks, the hold controls browse equipment and masks. **Infinite Magic** uses the game's native
-refill when Link has acquired magic.
+On builds with hold support but without the native equipment APIs, the hold controls can browse equipment and headgear as
+previews. **Infinite Magic** uses the game's refill when Link has acquired magic. [Longshot PR #3624](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/3624)
 
 ## Carousel previews
 
 Open **Armory carousel** or **Masquerade carousel** from **Mods → Commands** during play, or assign each its own
-opener in the suite's Mod Settings. Both carousel switches default to on, and their shortcuts start unbound. The
+opener in the suite's Mod Settings. The carousel switches default to on, and their shortcuts start unbound. The
 Previous and Next cards wrap around. Armory shows tabs for groups with unlocked gear. Close with Esc or B.
 
-Armory reads your inventory. Masquerade shows the masks unlocked by the Happy Mask Shop quest.
-The browser previews masks and gear without equipping them.
+Armory reads your inventory. Masquerade shows the masks unlocked by the Happy Mask Shop quest and the Lens once obtained.
 
 ## Testing and packaging
 
-From this directory, in a build with Longshot's mod tools:
+Run these commands from this directory using a build with Longshot's mod tools.
 
 ```text
-Longshot.exe mod test
 Longshot.exe mod check --types
+Longshot.exe mod format --check
+Longshot.exe mod test
 Longshot.exe mod pack
 ```
 

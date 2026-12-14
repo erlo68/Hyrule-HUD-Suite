@@ -1,8 +1,10 @@
 # Longshot hooks needed for Hyrule HUD Suite
 
-Hyrule HUD Suite ports PixelSage's HUD mods. The native hooks below are available in the test build of
-[Longshot PR #3624](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/3624). The clock, wallet, HUD layout, and controller routing use public
-Longshot APIs. `items.held()` reads inventory counts, and `game.flags.text()` reads equipped actor names. The mask
+Hyrule HUD Suite ports PixelSage's HUD mods. The suite uses Longshot's public APIs for the clock, wallet, HUD layout,
+controller routing, and native equipment. The equipment and Quick Select APIs landed in
+[Longshot PR #3624](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/3624), and boots assignment and wear landed in
+[Longshot PR #3967](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/3967).
+`items.held()` reads inventory counts, and `game.flags.text()` reads equipped actor names. The mask
 flag is the D-pad assignment and can name a mask Link is carrying without wearing it. The equipment text flags are
 read-only. [Longshot equipment flag API](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/3473)
 
@@ -14,8 +16,9 @@ read-only. [Longshot equipment flag API](https://git.magicbean.dev/MagicBeanDev/
 | Equip or clear gear | Run the native equip-by-name or clear operation and emit the game's equipment-change notification. Recheck eligibility when the operation runs on the game's owning thread. Report whether it applied so the HUD can keep the actual selection on a rejected change. |
 | Select a native arrow or spell | `items.selectNativeItem()` calls the game's Quick Select assignment operation. Confirming a choice updates the native selection and icon. Selecting leaves ammunition and magic available for the player's next use. |
 | Hide a Quick Select entry | `items.setQuickSelectHidden()` filters the original wheel on its next list build. The player's inventory and active assignment remain available. |
-| Read and change mask assignment and wear state | Expose the assigned actor, whether it is worn, and the native wear eligibility of carried masks. Provide checked assign, clear and toggle-wear operations. Keep borrowed ownership and quest progress intact. A Happy Mask Shop borrowable-list query is needed only if the drawer also shows masks available from the shop. |
-| Suppress a native HUD slot (pending) | Temporarily hide only the D-pad accessory icon in the gameplay HUD while Masquerade is open. Expose a per-mod handle that restores the icon when released or the mod stops. Leave the D-pad, the worn mask, and its assignment intact. |
+| Read and change the D-pad Up assignment and wear state | Expose the assigned actor, whether it is active, and native eligibility. The accessory API needs to accept carried masks and the Lens of Truth (`Armor_GlassTruth`). Provide checked assign, clear and toggle operations. Keep borrowed ownership and quest progress intact. |
+| Read and change the D-pad Down boots | The `boots` equipment slot assigns Iron or Hover Boots. `items.equipmentWorn` and `items.setEquipmentWorn` let Armory toggle wear while preserving the assignment. [Longshot PR #3967](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/3967) |
+| Hide a D-pad picture and follow its position | `setHudVisibility` hides `dpadDown` for Armory boots controls and `dpadUp` while Masquerade is open. `dpadIconAnchor` reports the centre for a fixed HUD root with `stack: false`. Releasing the handle restores native control of that picture. [Longshot PR #3975](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/3975) |
 
 These operations should reject ownership, age or context failures at commit time, including a load, a cutscene, or a
 pause that starts after the carousel opens. Verify that cancelling keeps the previous selection and releasing the

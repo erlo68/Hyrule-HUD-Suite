@@ -2,9 +2,9 @@
 id = "erlo68/hyrule-hud-suite"
 name = "Hyrule HUD Suite"
 author = "PixelSage (original author)"
-version = "0.8.4"
+version = "0.8.10"
 license = "GPL-3.0-or-later"
-description = "PixelSage's Hyrule HUD mods, ported to Longshot with independently configurable features. **HUD of Time** shows a 12- or 24-hour clock with a sun or moon. The **rupee counter** shows your balance and optional wallet capacity with wallet-tier icons. Each background starts at 60% opacity. **Armory** shows equipped gear while idle. Hold D-pad Down and flick the right stick up for tunics, left for swords, right for shields, or down for the Slingshot or arrows. Click R3 for fairy magic. Tap D-pad Down to equip Child Link's Slingshot or Adult Link's saved arrow. Armory updates with Link's age and offers sword and shield unequip slots. **Masquerade** follows Happy Mask Shop progress. Hold D-pad Up for the mask carousel, use LT or RT to browse, and release Up to equip. **Infinite Magic** refills an acquired magic meter. Rebind controls and toggle features in Mod Settings. Defaults include 24-hour time and D-pad holds. [Full controls and credits](https://github.com/erlo68/Hyrule-HUD-Suite#features)"
+description = "PixelSage's Hyrule HUD mods, ported to Longshot with independent settings. **HUD of Time** shows a 12- or 24-hour clock with a sun or moon. The **rupee counter** shows your balance and optional wallet capacity with wallet-tier icons. Both backgrounds have opacity sliders. **Armory** shows equipped gear while idle. Hold D-pad Down and flick the right stick for tunics, swords, shields, Slingshot or arrows. Click R3 for fairy magic. With Armory open, Adult Link can toggle acquired Hover Boots with LT and Iron Boots with RT. Tap D-pad Down to equip the Slingshot or bow. Armory updates with Link's age and offers sword and shield unequip slots. **Masquerade** shows unlocked shop masks and the Lens of Truth once obtained. Hold D-pad Up, browse with LT or RT, then release to assign. **Infinite Magic** refills an acquired magic meter. [Full controls and credits](https://github.com/erlo68/Hyrule-HUD-Suite#features)"
 sourceCode = "https://github.com/erlo68/Hyrule-HUD-Suite"
 api = "0.1"
 runtime = "js"
@@ -80,7 +80,7 @@ id = "hyrule_armory"
 type = "toggle"
 label = "Show Armory while idle"
 default = true
-help = "Show equipped gear, Child Link's Slingshot or Adult Link's last arrow, and the last selected spell under the D-pad. Turn off to show Armory only while holding its button."
+help = "Show equipped gear and remembered shortcuts under the D-pad. An owned item appears dimmed in categories with no selection. Turn off to show Armory only while holding its button."
 
 [[settings]]
 id = "armory_carousel"
@@ -101,14 +101,37 @@ id = "masquerade_carousel"
 type = "toggle"
 label = "Masquerade carousel"
 default = true
-help = "Show masks unlocked at the Happy Mask Shop in the carousel and its browser."
+help = "Show unlocked masks and the Lens of Truth. While open, Masquerade hides the original headgear icon on supported builds."
+
+[[settings]]
+id = "boots_carousel"
+type = "toggle"
+label = "Armory boots controls"
+default = true
+help = "Toggle special boots in Armory. Unworn pairs are dimmed. While these controls are active, Armory hides the original boots icon on supported builds."
+
+[[settings]]
+id = "hover_boots_button"
+type = "choice"
+label = "Toggle Hover Boots in Armory"
+options = ["Off", "LT / L2 / ZL", "RT / R2 / ZR", "LB / L1 / L", "RB / R1 / R", "A / Cross", "B / Circle", "X / Square", "Y / Triangle", "L3", "Plus / Menu", "Minus / View", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right"]
+default = 1
+help = "Controller button while Armory is open. A duplicate Boots button or the Armory hold button is ignored."
+
+[[settings]]
+id = "iron_boots_button"
+type = "choice"
+label = "Toggle Iron Boots in Armory"
+options = ["Off", "LT / L2 / ZL", "RT / R2 / ZR", "LB / L1 / L", "RB / R1 / R", "A / Cross", "B / Circle", "X / Square", "Y / Triangle", "L3", "Plus / Menu", "Minus / View", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right"]
+default = 2
+help = "Controller button while Armory is open. A duplicate Boots button or the Armory hold button is ignored."
 
 [[settings]]
 id = "carousel_hold_controls"
 type = "toggle"
 label = "Enable carousel hold controls"
 default = true
-help = "Enable D-pad holds to browse and equip gear on supported Longshot builds."
+help = "Enable the configured hold buttons for Armory and Masquerade."
 
 [[settings]]
 id = "infinite_magic"
@@ -123,7 +146,7 @@ type = "choice"
 label = "Masquerade hold button"
 options = ["Off", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right"]
 default = 1
-help = "Tap for the normal game action. Hold to see unlocked masks, use LT and RT to cycle carried masks, and release to equip on supported builds."
+help = "Tap D-pad Up to toggle the assigned headgear. Hold the configured button, use LT and RT to browse, and release to assign on supported builds."
 
 [[settings]]
 id = "armory_hold_button"
@@ -138,7 +161,7 @@ id = "equip_arrow_shortcut"
 type = "keybind"
 label = "Equip Slingshot or bow"
 default = { pad = "dpadDown" }
-help = "Equip the Slingshot as Child Link or the last arrow type chosen in Armory as Adult Link. If this shares the Armory hold button, tap to equip and hold for the carousel."
+help = "Equip Child Link's Slingshot or Adult Link's saved arrow. The default shares D-pad Down with the Armory hold. With no usable ranged weapon, the tap reaches the game unless Armory can toggle the assigned boots."
 
 [[settings]]
 id = "clock_shortcut"
@@ -173,4 +196,4 @@ id = "open_masquerade_carousel"
 type = "keybind"
 label = "Open Masquerade carousel"
 default = {}
-help = "Optional shortcut for browsing masks. Check Mods → Keybinds for conflicts."
+help = "Optional shortcut for browsing headgear. Check Mods → Keybinds for conflicts."
