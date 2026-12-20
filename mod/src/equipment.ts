@@ -51,21 +51,30 @@ const SHOP_MASKS = [
   { actor: "Armor_Child_Mask_Gerudo", label: "Gerudo Mask", unlockStep: "Step07_Hint" },
   { actor: "Armor_Child_Mask_Truth", label: "Mask of Truth", unlockStep: "Step07_Hint" },
 ];
-export function unlockedMasks() {
-  if (!has("game.flags.enumValue") || !has("game.flags.enumValues")) return [];
+const MASK_FLAGS = SHOP_MASKS.map(({ actor }) => `IsGet.${actor}`);
+
+function shopUnlocks() {
+  if (!has("game.flags.enumValue") || !has("game.flags.enumValues")) return new Set<string>();
   try {
     const current = flags.enumValue(MASK_SHOP_QUEST);
-    if (current === null) return [];
+    if (current === null) return new Set<string>();
     const steps = flags.enumValues(MASK_SHOP_QUEST);
     const progress = steps.indexOf(current);
-    return SHOP_MASKS.filter(({ unlockStep }) => {
-      const unlock = steps.indexOf(unlockStep);
-      return unlock !== -1 && unlock <= progress;
-    });
+    return new Set(steps.slice(0, progress + 1));
   } catch (error) {
-    if (error instanceof UnknownNameError) return [];
+    if (error instanceof UnknownNameError) return new Set<string>();
     throw error;
   }
+}
+
+export function unlockedMasks(current: string | null) {
+  // The current loan and prior acquisitions can be ahead of the quest step.
+  // Read these independently, without granting an item or advancing the shop.
+  const steps = shopUnlocks();
+  const acquired = has("game.flags.getMany") ? flags.getMany(MASK_FLAGS) : [];
+  return SHOP_MASKS.filter(
+    ({ actor, unlockStep }, index) => actor === current || acquired[index] === 1 || steps.has(unlockStep),
+  );
 }
 
 export type EquipSlot = "EquipWeapon" | "EquipShield" | "EquipArmor" | "EquipHeadArmor" | "EquipBoot";

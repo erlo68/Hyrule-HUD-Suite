@@ -1,6 +1,6 @@
 import type { FakeGame, Tests } from "longshot/testing";
-import { snapshotCarousel } from "../src/carousels.tsx";
-import { setMaskShopStage } from "./mask-shop-fixture.ts";
+import { maskStatus, snapshotCarousel } from "../src/carousels.tsx";
+import { setMaskShopStage, supportsUnlockedHeadgear } from "./mask-shop-fixture.ts";
 
 const ARMORY = "Armory carousel";
 const MASQUERADE = "Masquerade carousel";
@@ -20,8 +20,17 @@ async function press(game: FakeGame, label: string) {
 }
 
 export default {
+  "an assignable mask can be unlocked without being in the pouch": (_game, assert) => {
+    const unlocked = { equipped: false, carried: false, eligible: true };
+    assert.equal(maskStatus(unlocked), "Unlocked");
+    assert.equal(maskStatus({ ...unlocked, carried: true }), "In inventory");
+    assert.equal(maskStatus({ ...unlocked, equipped: true }), "Assigned mask");
+    assert.equal(maskStatus({ ...unlocked, eligible: false }), "Available at the Mask Shop");
+  },
+
   "Masquerade starts on the assigned mask and moves both ways without equipping": async (game, assert) => {
     game.grant("input.read", "ui.window", "items.read").enterMap("test-field");
+    const unlocked = await supportsUnlockedHeadgear(game);
     setMaskShopStage(game, "Step05_Hint");
     bind(game, "open_masquerade_carousel", "F8");
     equipment(game, "EquipHeadArmor", "Armor_Child_Mask_Bunny");
@@ -37,7 +46,7 @@ export default {
     assert.match(game.ui.text(), /Spooky Mask In inventory/);
     assert.match(game.ui.text(), /3 of 4/);
     await press(game, "Previous item");
-    assert.match(game.ui.text(), /Skull Mask Available at the Mask Shop/);
+    assert.match(game.ui.text(), unlocked ? /Skull Mask Unlocked/ : /Skull Mask Available at the Mask Shop/);
     assert.match(game.ui.text(), /2 of 4/);
     await press(game, "Next item");
     assert.match(game.ui.text(), /3 of 4/);
@@ -51,6 +60,7 @@ export default {
 
   "Masquerade follows shop progress even with locked masks in the pouch": async (game, assert) => {
     game.grant("items.read").enterMap("test-field", { age: "child" });
+    const unlocked = await supportsUnlockedHeadgear(game);
     game.setHeld("Item_Mask_Truth", 1);
     const names = [
       "Keaton Mask",
@@ -62,18 +72,18 @@ export default {
       "Gerudo Mask",
       "Mask of Truth",
     ];
-    for (const [stage, count] of [
-      ["NotReady", 0],
-      ["Ready", 1],
-      ["UntilRentMaskOfKeaton", 1],
-      ["Step01_Hint", 2],
-      ["UntilRentMaskOfSkull", 2],
-      ["Step03_Hint", 3],
-      ["UntilRentMaskOfSpooky", 3],
-      ["Step05_Hint", 4],
-      ["UntilRentMaskOfBunny", 4],
-      ["Step07_Hint", 8],
-      ["Complete", 8],
+    for (const [stage, count, acquired] of [
+      ["NotReady", 0, 0],
+      ["Ready", 1, 0],
+      ["UntilRentMaskOfKeaton", 1, 0],
+      ["Step01_Hint", 2, 1],
+      ["UntilRentMaskOfSkull", 2, 1],
+      ["Step03_Hint", 3, 2],
+      ["UntilRentMaskOfSpooky", 3, 2],
+      ["Step05_Hint", 4, 3],
+      ["UntilRentMaskOfBunny", 4, 3],
+      ["Step07_Hint", 8, 4],
+      ["Complete", 8, 8],
     ] as const) {
       setMaskShopStage(game, stage);
       await game.frames(1);
@@ -85,7 +95,7 @@ export default {
       );
       assert.deepEqual(
         masks.filter(({ eligible }) => eligible).map(({ label }) => label),
-        count === 8 ? ["Mask of Truth"] : [],
+        names.slice(0, count).filter((name, index) => name === "Mask of Truth" || (unlocked && index < acquired)),
         stage,
       );
     }

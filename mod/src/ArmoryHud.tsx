@@ -10,19 +10,18 @@ import { bootButtonLabel } from "./boots-controls.ts";
 import type { BootBinding } from "./boots-controls.ts";
 import { assignArmoryRanged, EquipmentIcon, hasSlingshot, readNativeShortcut, snapshotCarousel } from "./carousels.tsx";
 import type { Group, GroupId, ShortcutChoice, ShortcutGroup } from "./carousels.tsx";
-import { armoryBoots, supportsDpadHud, useShortcutAnchor } from "./dpad-hud.ts";
+import { armoryBoots, LEGACY_HUD_MARGIN, supportsDpadHud, useShortcutPosition } from "./dpad-hud.ts";
 import { DEFAULT_TUNIC, HOVER_BOOTS, SLINGSHOT, eligibleAge, readArmoryBoots, readEquipment } from "./equipment.ts";
+import { inHall } from "./hud-layout.ts";
 
 const { Box, ButtonPrompt, Text, mount, styles, useGame, useSetting } = ui;
 const CARD_SIZE = 78;
 const SLOT_PITCH = 84;
 const IDLE_SCALE = 0.5;
 const STACK_STEP = 10;
-const HUD_MARGIN = 14;
 const EDGE_CLEARANCE = 4;
 const SLOT_CENTER_X = 96;
 const SLOT_CENTER_Y = 78;
-const STOCK_D_PAD_X = 107;
 // Keep the top equipment row just below the glyph as the cards expand.
 const BOOTS_TO_IDLE_CENTER = 20;
 const HUD_HEIGHT = 308;
@@ -182,14 +181,11 @@ function ArmoryHud({
   const [showWhileIdle] = useSetting("hyrule_armory");
   const [showEmptySlots] = useSetting("armory_unequip_slots");
   const [showBoots] = useSetting("boots_carousel");
-  const visible = showWhileIdle || selection !== null;
-  const anchor = useShortcutAnchor(armoryBoots, visible);
-  const picture = useGame(
-    () => (visible && typeof ui.screen === "function" ? ui.screen() : null),
-    (a, b) => a?.width === b?.width && a?.height === b?.height && a?.scale === b?.scale,
-  );
+  const hidden = useGame(() => inHall(state().map));
+  const visible = !hidden && (showWhileIdle || selection !== null);
+  const { x: dpadX, y: anchorY, height } = useShortcutPosition(armoryBoots, visible);
   const boots = useGame(
-    () => (showBoots && (showWhileIdle || selection !== null) ? readArmoryBoots() : []),
+    () => (showBoots && visible ? readArmoryBoots() : []),
     (a, b) => a.length === b.length && a.every((pair, i) => pair.actor === b[i]?.actor && pair.worn === b[i]?.worn),
   );
   const device = useGame(() =>
@@ -197,12 +193,12 @@ function ArmoryHud({
       ? pad.state().device
       : "xbox",
   );
-  const idleGear = showWhileIdle && selection === null && has("game.flags.text");
+  const idleGear = visible && selection === null && has("game.flags.text");
   const sword = useGame(() => (idleGear ? readEquipment("EquipWeapon") : null));
   const shield = useGame(() => (idleGear ? readEquipment("EquipShield") : null));
   const tunic = useGame(() => (idleGear ? readEquipment("EquipArmor") : null));
   const { ranged, magic } = useGame(
-    () => readShortcuts(showWhileIdle),
+    () => readShortcuts(!hidden && showWhileIdle),
     (a, b) => a.ranged === b.ranged && a.magic === b.magic,
   );
   const equipped = {
@@ -214,7 +210,7 @@ function ArmoryHud({
   };
   const available = useGame(
     () =>
-      !selection && showWhileIdle && Object.values(equipped).some((actor) => actor === null)
+      !selection && visible && Object.values(equipped).some((actor) => actor === null)
         ? readIdleItems()
         : NO_IDLE_ITEMS,
     (a, b) =>
@@ -224,21 +220,20 @@ function ArmoryHud({
       a.ranged === b.ranged &&
       a.magic === b.magic,
   );
+  if (!visible) return null;
   if (
     !selection &&
-    (!showWhileIdle ||
-      (!boots.length && Object.values(equipped).every((actor) => actor === null) && !Object.keys(available).length))
+    !boots.length &&
+    Object.values(equipped).every((actor) => actor === null) &&
+    !Object.keys(available).length
   )
     return null;
 
-  // An unassigned shortcut (notably Child Link's) may have no native picture.
-  const width = picture ? picture.width / picture.scale : 1920;
-  const height = picture ? picture.height / picture.scale : 1080;
-  const dpadX = anchor?.x ?? STOCK_D_PAD_X * (width / 1920);
-  const x = dpadX - SLOT_CENTER_X - (supportsDpadHud ? 0 : HUD_MARGIN);
-  const y = anchor
-    ? anchor.y + BOOTS_TO_IDLE_CENTER - SLOT_CENTER_Y
-    : 270 - (supportsDpadHud ? 0 : (height - HUD_HEIGHT) / 2);
+  const x = dpadX - SLOT_CENTER_X - (supportsDpadHud ? 0 : LEGACY_HUD_MARGIN);
+  const y =
+    anchorY !== undefined
+      ? anchorY + BOOTS_TO_IDLE_CENTER - SLOT_CENTER_Y
+      : 270 - (supportsDpadHud ? 0 : (height - HUD_HEIGHT) / 2);
   const expanded = selection !== null;
   const swordCount = selection?.groups.find((group) => group.id === "swords")?.items.length ?? 0;
   const leftRoom = dpadX - EDGE_CLEARANCE;
@@ -353,7 +348,7 @@ export function mountArmoryHud() {
     surface: "hud",
     ...(supportsDpadHud
       ? { stack: false }
-      : { id: "armory", title: "Hyrule Armory", region: "left" as const, margin: HUD_MARGIN }),
+      : { id: "armory", title: "Hyrule Armory", region: "left" as const, margin: LEGACY_HUD_MARGIN }),
     hideWithGame: true,
   });
   return {
@@ -361,7 +356,7 @@ export function mountArmoryHud() {
     remember,
     equipRanged() {
       const game = state();
-      if (game.mode !== "play" || game.loading || game.age === null) return false;
+      if (game.mode !== "play" || game.loading || game.age === null || inHall(game.map)) return false;
       const actor = game.age === "child" ? SLINGSHOT : (readShortcuts().ranged ?? "Item_Arrow_Normal");
       if (!assignArmoryRanged(actor)) return false;
       remember({ group: "ranged", actor });

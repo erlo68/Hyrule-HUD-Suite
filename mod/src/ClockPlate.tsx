@@ -2,12 +2,13 @@
 // Original source (MIT): https://github.com/pixel-sage-mods/hud-of-time
 
 import { state } from "longshot/game";
-import { Box, Canvas, useGame, useSetting } from "longshot/ui";
+import { Canvas, useGame, useSetting } from "longshot/ui";
 import type { Draw } from "longshot/ui";
 
 import { formatTime, isDaytime, minuteOfDay } from "./clock.ts";
 
-import { backgroundStyle, plate, withOpacity } from "./plate.ts";
+import { HudPlate } from "./HudPlate.tsx";
+import { plate, withOpacity } from "./plate.ts";
 
 const MOON: [number, number][] = [];
 for (let i = 0; i <= 16; i++) {
@@ -50,7 +51,7 @@ export function ClockPlate() {
   const day = isDaytime(minute);
   const text = formatTime(minute, format);
   return (
-    <Box style={backgroundStyle(opacity)}>
+    <HudPlate opacity={opacity}>
       <Canvas
         style={plate.face}
         onDraw={(d) => {
@@ -69,6 +70,6 @@ export function ClockPlate() {
           });
         }}
       />
-    </Box>
+    </HudPlate>
   );
 }

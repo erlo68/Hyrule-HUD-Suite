@@ -2,15 +2,16 @@
 id = "erlo68/hyrule-hud-suite"
 name = "Hyrule HUD Suite"
 author = "PixelSage (original author)"
-version = "0.8.10"
+version = "0.8.11"
 license = "GPL-3.0-or-later"
-description = "PixelSage's Hyrule HUD mods, ported to Longshot with independent settings. **HUD of Time** shows a 12- or 24-hour clock with a sun or moon. The **rupee counter** shows your balance and optional wallet capacity with wallet-tier icons. Both backgrounds have opacity sliders. **Armory** shows equipped gear while idle. Hold D-pad Down and flick the right stick for tunics, swords, shields, Slingshot or arrows. Click R3 for fairy magic. With Armory open, Adult Link can toggle acquired Hover Boots with LT and Iron Boots with RT. Tap D-pad Down to equip the Slingshot or bow. Armory updates with Link's age and offers sword and shield unequip slots. **Masquerade** shows unlocked shop masks and the Lens of Truth once obtained. Hold D-pad Up, browse with LT or RT, then release to assign. **Infinite Magic** refills an acquired magic meter. [Full controls and credits](https://github.com/erlo68/Hyrule-HUD-Suite#features)"
+description = "PixelSage's Hyrule HUD mods for Longshot. Toggle each feature independently. **HUD of Time** shows a 12- or 24-hour clock with a sun or moon. The **rupee counter** shows your balance and optional wallet limit. Both have opacity sliders. **Armory** shows your gear under the D-pad. The suite moves the Echo Gem beside Navi even when Armory is off. Hold D-pad Down and flick the right stick for tunics, swords, shields or arrows. Click R3 for fairy magic. With Armory open, LT toggles Hover Boots and RT toggles Iron Boots. Tap Down for the Slingshot or bow. **Masquerade** shows unlocked masks and the owned Lens of Truth. Hold D-pad Up and browse with LT or RT. Release to assign an eligible item or see a hint for a dimmed one. The HUD follows Middle 16:9 even with Extended menus and hides in the Hall of Fallen Foes. **Infinite Magic** refills an acquired magic meter. [Full controls and credits](https://github.com/erlo68/Hyrule-HUD-Suite#features)"
 sourceCode = "https://github.com/erlo68/Hyrule-HUD-Suite"
 api = "0.1"
 runtime = "js"
 multiplayer = "host"
 entry = "src/main.tsx"
-permissions = ["state.read", "ui.hud", "input.read", "input.write", "ui.window", "items.read", "state.write"]
+permissions = ["state.read", "ui.hud", "input.read", "input.write", "ui.window", "items.read", "state.write", "settings.read"]
+reads = ["system/widescreen:hud_layout"]
 requires = ["game.state", "game.state.timeOfDay", "player.state", "player.state.rupees"]
 
 [game]

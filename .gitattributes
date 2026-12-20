@@ -1,0 +1,5 @@
+# Longshot's mod formatter checks LF even on Windows.
+mod/src/*.ts text eol=lf
+mod/src/*.tsx text eol=lf
+mod/test/*.ts text eol=lf
+mod/test/*.tsx text eol=lf

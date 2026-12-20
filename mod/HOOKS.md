@@ -25,6 +25,24 @@ pause that starts after the carousel opens. Verify that cancelling keeps the pre
 D-pad restores the corresponding controller inputs. Both drawers already arbitrate their hold bindings through the
 public pad filter.
 
+## Echo Gem placement
+
+The suite uses a Longshot asset patch to move the Echo Gem (`Item_AgonyStone`) to the right of Navi.
+This works without a new hook. Nightly 1725 draws it in
+[`PlayerStatus_00` → `Pa_AgonyStone_00`](https://git.magicbean.dev/MagicBeanDev/Longshot/src/commit/c3608ac0f49179e6e33732589aa0277c30cba783/game/mods/widescreen/src/names.rs#L211).
+The D-pad Down override only controls the boots. The patch changes the horizontal and vertical placement of
+`Pa_AgonyStone_00` and the two age positions in `AgonyStonePos` inside `PlayerStatus_00.buil`.
+The original art, visibility and proximity effects remain under game control.
+
+Moving the Gem only while Armory is active would require an additional hook. A reversible offset for the native
+HUD element in virtual HUD pixels would let the suite do this.
+Apply it after Longshot has placed the HUD. Preserve the game's visibility, pulse animation and sound.
+Armory should release the offset when hidden or unloaded. The game should then restore the original position,
+including on an age change, layout change or reload. No inventory or save edits are needed.
+
+Check Child and Adult Link with and without the Gem, including Adult Link with boots. Test the idle and
+expanded layouts at 16:9 and ultrawide with both Screen's edges and Middle 16:9.
+
 ## Magic hooks
 
 | Hook or API operation | Required behaviour |

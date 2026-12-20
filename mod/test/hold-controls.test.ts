@@ -2,8 +2,8 @@ import * as items from "longshot/items";
 import type { FakeGame, Tests, UiTreeNode } from "longshot/testing";
 import { snapshotCarousel } from "../src/carousels.tsx";
 import { bootButtonLabel } from "../src/boots-controls.ts";
-import { dpadOverride, supportsDpadHud } from "../src/dpad-hud.ts";
-import { setMaskShopStage } from "./mask-shop-fixture.ts";
+import { dpadOverride, legacyShortcutPosition, supportsDpadHud } from "../src/dpad-hud.ts";
+import { setMaskShopStage, supportsUnlockedHeadgear } from "./mask-shop-fixture.ts";
 
 function start(game: FakeGame, age: "child" | "adult" = "adult") {
   return game
@@ -42,7 +42,81 @@ async function flick(game: FakeGame, x: number, y: number) {
   await game.frames(12);
 }
 
+// Seven 30 ms frames put the last sample 180 ms after the press.
+// The next frame is the first to cross the 200 ms hold threshold.
+async function beforeOpening(game: FakeGame, button: "dpadUp" | "dpadDown") {
+  game.input.setPad({ buttons: { [button]: true } });
+  await game.frames(7, { dt: 0.03 });
+}
+
 export default {
+  "Masquerade accepts a new trigger on its opening frame and ignores a pre-held one": async (game, assert) => {
+    start(game, "child").grant("state.write");
+    setMaskShopStage(game, "Step03_Hint");
+    const keaton = "Armor_Child_Mask_Keaton";
+    const skull = "Armor_Child_Mask_Skull";
+    game.setHeld(keaton, 1).setHeld(skull, 1);
+    // Keaton is the one accessory assignable by the stock test engine.
+    equipment(game, "EquipHeadArmor", skull);
+    await game.frames(2);
+    for (const preHeld of [true, false]) {
+      game.input.setPad({ buttons: { zl: preHeld } });
+      await beforeOpening(game, "dpadUp");
+      assert.equal(game.input.gameReads.buttons.zl, preHeld, "the native trigger works before opening");
+      game.input.setPad({ buttons: { zl: true } });
+      await game.frames(1, { dt: 0.03 });
+      assert.equal(game.input.gameReads.buttons.zl, false, "carousel has taken the trigger");
+      game.input.setPad({ buttons: { dpadUp: false, zl: false } });
+      await game.frames(2);
+      assert.equal(game.flag("PlayerStatus.EquipHeadArmor"), preHeld ? skull : keaton);
+    }
+    assert.equal(game.faults.length, 0);
+  },
+
+  "Armory accepts a flick, R3 and boots as expansion starts without repeating held input": async (game, assert) => {
+    start(game).grant("state.write").setSetting("hyrule_armory", true);
+    const goron = "Armor_Adult_Goron";
+    const zora = "Armor_Adult_Zora";
+    const iron = "Armor_Adult_HeavyBoot";
+    game.setHeld(goron, 1).setHeld(zora, 1).setHeld(iron, 1).setHeld("Item_DinFire", 1);
+    equipment(game, "EquipArmor", goron);
+    await game.frames(15);
+    for (const preHeld of [true, false]) {
+      game.input.setPad({ right: { y: preHeld ? 1 : 0 }, buttons: { zr: preHeld } });
+      await beforeOpening(game, "dpadDown");
+      assert.equal(game.input.gameReads.right.y, preHeld ? 1 : 0);
+      game.input.setPad({ right: { y: 1 }, buttons: { zr: true } });
+      await game.frames(1, { dt: 0.03 });
+      assert.equal(game.input.gameReads.right.y, 0);
+      // The input filter queues the edge for the next game update.
+      await game.frames(1);
+      assert.equal(game.flag("PlayerStatus.EquipArmor"), preHeld ? goron : zora);
+      assert.equal(items.equipmentWorn("boots"), !preHeld);
+      await game.frames(5);
+      assert.equal(game.flag("PlayerStatus.EquipArmor"), preHeld ? goron : zora);
+      assert.equal(items.equipmentWorn("boots"), !preHeld);
+      game.input.setPad({ right: { y: 0 }, buttons: { dpadDown: false, zr: false } });
+      await game.frames(12);
+    }
+    await beforeOpening(game, "dpadDown");
+    game.input.setPad({ buttons: { rs: true } });
+    await game.frames(1, { dt: 0.03 });
+    assert.equal(game.input.gameReads.buttons.rs, false);
+    game.input.setPad({ buttons: { rs: false } });
+    await game.frames(1);
+    assert.equal(items.nativeItemSelected("Item_DinFire"), true);
+    assert.equal(game.faults.length, 0);
+  },
+
+  "legacy D-pad positions scale with virtual width and fall back to 1920×1080": (_game, assert) => {
+    assert.equal(legacyShortcutPosition("dpadDown", null).x, 107);
+    assert.equal(legacyShortcutPosition("dpadUp", null).x, 110);
+    const wide = { width: 3360, height: 1440, scale: 4 / 3 };
+    assert.equal(legacyShortcutPosition("dpadDown", wide).x, (107 * 2520) / 1920);
+    assert.equal(legacyShortcutPosition("dpadUp", wide).x, (110 * 2520) / 1920);
+    assert.equal(legacyShortcutPosition("dpadDown", wide).height, 1080);
+  },
+
   "short D-pad taps reach the native controls once on release": async (game, assert) => {
     start(game);
     await game.frames(2);
@@ -96,6 +170,7 @@ export default {
 
   "holding Up slides the mask cards, follows picture size, and restores triggers on release": async (game, assert) => {
     game.grant("input.write", "items.read").enterMap("test-field", { age: "child" });
+    const unlocked = await supportsUnlockedHeadgear(game);
     game.ui.host(game.manifest.id, "settings", { width: 2520, height: 1080 });
     setMaskShopStage(game, "Step05_Hint");
     equipment(game, "EquipHeadArmor", "Armor_Child_Mask_Keaton");
@@ -116,8 +191,8 @@ export default {
     const [leftOffset, topOffset] = game.ui.look(root).translate;
     const left = layout.x + leftOffset;
     if (supportsDpadHud) {
-      // The test host has no native HUD draw, so the strip uses the scaled D-pad centre.
-      assert.ok(Math.abs(left + layout.width / 2 - (110 * 2520) / 1920) < 1, "centred over D-pad Up at 21:9");
+      // The test host has no native HUD draw, so the strip uses the measured fallback.
+      assert.ok(Math.abs(left + layout.width / 2 - 144) < 1, "centred over D-pad Up at 21:9");
     } else {
       assert.ok(left > 130 && left + layout.width < 400, "clear of the stock mask at 21:9");
     }
@@ -125,8 +200,10 @@ export default {
     const cards = nodes.filter(
       (node) => node.root === root.id && nodes.some((child) => child.kind === "Icon" && child.parent === node.id),
     );
-    const skull = cards.find((card) => game.ui.look(card).opacity > 0 && game.ui.look(card).opacity < 0.5);
-    assert.ok(skull, "an unborrowed mask appears dimmed");
+    const skull = cards.find((card) => game.ui.look(card).translate[0] === 65);
+    if (!skull) throw new Error("Missing neighbouring Skull Mask");
+    const opacity = game.ui.look(skull).opacity;
+    assert.ok(unlocked ? opacity === 1 : opacity > 0 && opacity < 0.5, "only an unavailable neighbour is dimmed");
     const keaton = cards.find((card) => game.ui.look(card).translate[0] === 0);
     if (!keaton) throw new Error("Missing centred Keaton card");
     const clear = game.ui.color("#00000000");
@@ -139,9 +216,9 @@ export default {
     for (const width of [1920, 2520]) {
       game.ui.host(game.manifest.id, "settings", { width, height: 1080 });
       await game.frames(24);
-      const expectedOffset = leftOffset + (110 * (width - 2520)) / 1920;
       const actualOffset = game.ui.look(root).translate[0];
-      assert.ok(Math.abs(actualOffset - expectedOffset) < 1, `Masquerade follows the ${width}px picture`);
+      const expectedOffset = supportsDpadHud ? leftOffset : leftOffset + (110 * (width - 2520)) / 1920;
+      assert.ok(Math.abs(actualOffset - expectedOffset) < 1, `Masquerade follows the D-pad at ${width}px`);
       assert.equal(game.ui.look(keaton).translate[0], 0, "resizing keeps the selected mask centered in the carousel");
     }
 
@@ -150,7 +227,7 @@ export default {
     assert.equal(game.input.gameReads.buttons.zr, false);
     assert.ok(game.ui.look(keaton).translate[0] < 0, "RT slides the current card left");
     await game.frames(12);
-    assert.equal(game.ui.look(keaton).translate[0], -195, "RT skips two dimmed mask cards");
+    assert.equal(game.ui.look(keaton).translate[0], -65, "RT can browse an unlocked mask outside the pouch");
     game.input.setPad({ buttons: { zr: false } });
     await game.frames(2);
     game.input.setPad({ buttons: { zr: false, zl: true } });
@@ -169,6 +246,47 @@ export default {
     await game.frames(1);
     assert.throws(() => game.ui.look(root), /not laid out/, "the held mask cards are gone on release");
     assert.equal(game.writes.length, 0);
+  },
+
+  "one loan, previously acquired masks and the Lens remain browsable without changing the shop": async (
+    game,
+    assert,
+  ) => {
+    start(game, "child").grant("state.write");
+    setMaskShopStage(game, "Step01_Hint");
+    equipment(game, "EquipHeadArmor", "Armor_Child_Mask_Bunny");
+    game.setHeld("Armor_Child_Mask_Bunny", 1).setHeld("Armor_GlassTruth", 1);
+    game.setFlag("IsGet.Armor_Child_Mask_Spooky", 1, { kind: "bool" });
+    await game.frames(2);
+    const masks = snapshotCarousel("masquerade")[0];
+    assert.deepEqual(
+      masks?.items.map((item) => item.label),
+      ["Keaton Mask", "Skull Mask", "Spooky Mask", "Bunny Hood", "Lens of Truth"],
+    );
+    assert.equal(masks?.initialIndex, 3);
+    game.input.setPad({ buttons: { dpadUp: true } });
+    await game.frames(25);
+    const nodes = game.ui.nodes("hud");
+    const strip = nodes.find(
+      (n) => n.parent === 0 && nodes.filter((i) => i.root === n.id && i.kind === "Icon").length > 5,
+    );
+    if (!strip) throw new Error("Missing hold strip");
+    const card = nodes.find(
+      (n) =>
+        n.root === strip.id &&
+        nodes.some((i) => i.parent === n.id && i.kind === "Icon") &&
+        game.ui.look(n).translate[0] === 0,
+    );
+    if (!card) throw new Error("Missing Bunny Hood card");
+    game.input.setPad({ buttons: { zr: true } });
+    await game.frames(15);
+    assert.equal(game.ui.look(card).translate[0], -65, "RT moves from Bunny Hood to the Lens");
+    game.input.setPad({ buttons: { zr: false, dpadUp: false } });
+    await game.frames(3);
+    assert.equal(game.grants.length, 0);
+    assert.equal(game.writes.length, 0);
+    assert.equal(snapshotCarousel("masquerade")[0]?.initialIndex, 3);
+    assert.equal(game.faults.length, 0);
   },
 
   "D-pad overrides can restore the boots and mask icons independently": async (game, assert) => {
@@ -388,7 +506,7 @@ export default {
     const [hudX] = game.ui.look(hud).translate;
     const centreLayout = game.ui.layout(magic);
     const dpadX = centreLayout.x + centreLayout.width / 2 + hudX + game.ui.look(magic).translate[0];
-    assert.ok(Math.abs(dpadX - 107) < 1, "the 16:9 Armory aligns with the measured native D-pad");
+    assert.ok(Math.abs(dpadX - (supportsDpadHud ? 144 : 107)) < 1, "the 16:9 Armory aligns with the D-pad");
     const swordCards = nodes
       .filter((node) => node.parent === swords.id)
       .sort((a, b) => game.ui.look(a).translate[0] - game.ui.look(b).translate[0]);
@@ -718,10 +836,18 @@ export default {
   },
 
   "idle Armory stays centered on the D-pad when the picture changes aspect ratio": async (game, assert) => {
+    const widescreen = game.systemMod("widescreen");
     start(game).grant("state.write").setSetting("hyrule_armory", true);
     equipment(game, "EquipArmor", "Armor_Adult_Normal");
 
-    for (const width of [1920, 2520, 1920]) {
+    for (const [width, layoutMode, expectedX] of [
+      [1920, 0, 144],
+      [2520, 0, 144],
+      [2520, 1, 444],
+      [2520, 0, 144],
+      [1920, 0, 144],
+    ] as const) {
+      widescreen.setSetting("hud_layout", layoutMode);
       game.ui.host(game.manifest.id, "settings", { width, height: 1080 });
       await game.frames(24);
       const [magic] = armoryStrips(game);
@@ -729,7 +855,8 @@ export default {
       if (!magic || !hud) throw new Error("Missing Armory HUD");
       const layout = game.ui.layout(magic);
       const center = layout.x + layout.width / 2 + game.ui.look(hud).translate[0];
-      assert.ok(Math.abs(center - (107 * width) / 1920) < 1, `Armory center follows the ${width}px picture`);
+      const expected = supportsDpadHud ? expectedX : (107 * width) / 1920;
+      assert.ok(Math.abs(center - expected) < 1, `Armory at ${width}px with HUD layout ${layoutMode}`);
     }
     assert.equal(game.faults.length, 0);
   },
@@ -760,7 +887,8 @@ export default {
     if (!hud) throw new Error("Missing Armory HUD");
     const centreLayout = game.ui.layout(magic);
     const dpadX = centreLayout.x + centreLayout.width / 2 + game.ui.look(hud).translate[0] + idleX;
-    assert.ok(Math.abs(dpadX - (107 * 2520) / 1920) < 1, "the 21:9 Armory aligns with the measured native D-pad");
+    const expectedX = supportsDpadHud ? 144 : (107 * 2520) / 1920;
+    assert.ok(Math.abs(dpadX - expectedX) < 1, "the 21:9 Armory aligns with the D-pad");
     assert.equal(game.ui.image("item:Item_DinFire").src, "item:Item_DinFire");
     assert.equal(game.ui.image("item:Item_Arrow_Fire").src, "item:Item_Arrow_Fire");
     assert.throws(() => game.ui.image("item:Item_Arrow_Normal"), undefined, "idle hides alternate arrows");
@@ -866,6 +994,55 @@ export default {
     assert.equal(game.faults.length, 0);
   },
 
+  "remapping physical Down cannot fire a shared ranged shortcut through its keyboard alternative": async (
+    game,
+    assert,
+  ) => {
+    const bow = "Weapon_Range_Bow";
+    const spell = "Item_DinFire";
+    const binding = { key: "F7", pad: "dpadDown" };
+    start(game)
+      .grant("state.write")
+      .setHeld(bow, 1)
+      .setHeld("Item_Arrow_Normal", 20)
+      .setHeld(spell, 1)
+      .setSetting("equip_arrow_shortcut", binding);
+    // setPad uses game controls. Give game Left physical Down (12) and game Down physical Left (13).
+    game.menu.setBinding("bind_left", { pad: [12, -1], isDefault: false });
+    game.menu.setBinding("bind_down", { pad: [13, -1], isDefault: false });
+    await game.frames(3);
+    assert.equal(items.selectNativeItem(spell), true);
+
+    game.input.setPad({ buttons: { dpadLeft: true } });
+    await game.frames(3);
+    assert.equal(game.input.gameReads.buttons.dpadLeft, true, "the native remapped input stays available");
+    assert.equal(items.nativeItemSelected(spell), true, "physical Down does not fire the action");
+    game.input.setPad({ buttons: { dpadLeft: false } });
+    await game.frames(2);
+    game.input.holdKey("F7");
+    await game.frames(3);
+    game.input.releaseKey("F7");
+    await game.frames(2);
+    assert.equal(items.nativeItemSelected(spell), true, "a held key is indistinguishable from the blocked chord");
+
+    game.input.setPad({ buttons: { dpadDown: true } });
+    await game.frames(4);
+    assert.equal(items.nativeItemSelected(spell), true);
+    game.input.setPad({ buttons: { dpadDown: false } });
+    await game.frames(2);
+    assert.equal(items.nativeItemSelected(bow), true, "mapped Down still equips on tap release");
+
+    // Positive control for the swap. Without a hold reservation the very same physical press must fire.
+    assert.equal(items.selectNativeItem(spell), true);
+    game.setSetting("armory_hold_button", 0);
+    await game.frames(2);
+    game.input.setPad({ buttons: { dpadLeft: true } });
+    await game.frames(3);
+    assert.equal(items.nativeItemSelected(bow), true, "physical Down is the shortcut once the hold is off");
+    assert.deepEqual(game.setting("equip_arrow_shortcut"), binding);
+    assert.equal(game.faults.length, 0);
+  },
+
   "the arrow shortcut accepts a new key and pad binding independently of the Armory hold": async (game, assert) => {
     start(game)
       .grant("state.write")
@@ -882,9 +1059,23 @@ export default {
 
     game.setSetting("equip_arrow_shortcut", { key: "F8", pad: "dpadDown" });
     await game.frames(2);
+    game.input.setPad({ buttons: { dpadDown: true } });
+    await game.frames(25);
+    assert.equal(items.nativeItemSelected("Item_DinFire"), true, "opening Armory does not fire the ranged shortcut");
+    game.input.setPad({ buttons: { dpadDown: false } });
+    await game.frames(2);
+    assert.equal(items.nativeItemSelected("Item_DinFire"), true, "a completed hold is not a tap");
     game.input.tapKey("F8");
     await game.frames(2);
     assert.equal(items.nativeItemSelected("Item_Arrow_Fire"), true, "the keyboard works with the shared D-pad tap");
+
+    assert.equal(items.selectNativeItem("Item_DinFire"), true);
+    game.input.setPad({ buttons: { dpadDown: true } });
+    await game.frames(4);
+    assert.equal(items.nativeItemSelected("Item_DinFire"), true);
+    game.input.setPad({ buttons: { dpadDown: false } });
+    await game.frames(2);
+    assert.equal(items.nativeItemSelected("Item_Arrow_Fire"), true, "a short tap equips only on release");
 
     assert.equal(items.selectNativeItem("Item_DinFire"), true);
     game.setSetting("equip_arrow_shortcut", { key: null, pad: "Y" });

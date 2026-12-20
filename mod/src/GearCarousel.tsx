@@ -2,15 +2,14 @@ import * as ui from "longshot/ui";
 
 import { EquipmentIcon } from "./carousels.tsx";
 import type { Item } from "./carousels.tsx";
-import { maskStrip, useShortcutAnchor } from "./dpad-hud.ts";
+import { LEGACY_HUD_MARGIN, maskStrip, useShortcutPosition } from "./dpad-hud.ts";
 
 const WIDTH = 192;
 const CARD_SIZE = 58;
 const SPACING = 65;
-const D_PAD_X = 110;
 const STOCK_HEADGEAR_CLEARANCE = 130;
 const MOTION = { duration: 0.16, easing: "ease-out" } as const;
-const { Box, Text, styles, useGame } = ui;
+const { Box, Text, styles } = ui;
 
 const s = styles({
   hud: {
@@ -56,17 +55,11 @@ const s = styles({
 export function GearCarousel({ items, position }: { items: readonly Item[]; position: number | null }) {
   const count = items.length;
   const itemAt = (index: number) => items[((index % count) + count) % count];
-  const anchor = useShortcutAnchor(maskStrip);
-  const width = useGame(() => {
-    const picture = typeof ui.screen === "function" ? ui.screen() : null;
-    return picture ? picture.width / picture.scale : 1920;
-  });
+  const { x: dpadX, y: anchorY } = useShortcutPosition(maskStrip);
   // With no native override, leave room for the original picture on older builds.
   const clearance = !maskStrip.hidden && items.some((item) => item.equipped) ? STOCK_HEADGEAR_CLEARANCE : 0;
-  const x = maskStrip.hidden
-    ? (anchor?.x ?? D_PAD_X * (width / 1920)) - WIDTH / 2
-    : D_PAD_X * (width / 1920 - 1) + clearance;
-  const y = maskStrip.hidden ? (anchor?.y ?? 196) - (count ? CARD_SIZE + 8 : 22) / 2 : 149;
+  const x = dpadX - WIDTH / 2 + (maskStrip.hidden ? 0 : clearance - LEGACY_HUD_MARGIN);
+  const y = maskStrip.hidden ? (anchorY ?? 192) - (count ? CARD_SIZE + 8 : 22) / 2 : 149;
   return (
     <Box style={[s.hud, { translate: { x, y } }]}>
       {count === 0 ? (

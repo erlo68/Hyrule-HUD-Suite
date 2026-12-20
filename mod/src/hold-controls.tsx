@@ -22,10 +22,11 @@ import type { Carousel, Group, GroupId, Item, ShortcutGroup } from "./carousels.
 import type { mountArmoryHud } from "./ArmoryHud.tsx";
 import { BOOT_BUTTON_SETTINGS, configuredArmoryBootBindings } from "./boots-controls.ts";
 import type { BootBinding } from "./boots-controls.ts";
-import { armoryBoots, maskStrip } from "./dpad-hud.ts";
+import { armoryBoots, LEGACY_HUD_MARGIN, maskStrip } from "./dpad-hud.ts";
 import { readArmoryBoots, readEquipment, supportsBootsControls, toggleBoots } from "./equipment.ts";
 import type { Boots } from "./equipment.ts";
 import { GearCarousel } from "./GearCarousel.tsx";
+import { inHall } from "./hud-layout.ts";
 
 const DIRECTIONS = [null, "dpadUp", "dpadDown", "dpadLeft", "dpadRight"] as const;
 const HOLD_SETTINGS = [
@@ -84,7 +85,7 @@ export function padShortcutConflictsWithHold(chord: string | null): boolean {
 
 function matchesButton(chord: string | null, button: Direction): boolean {
   const name = button.toLowerCase();
-  const pad = chord?.toLowerCase();
+  const pad = chord?.trim().toLowerCase();
   return pad === name || pad === name.slice(4);
 }
 
@@ -105,12 +106,13 @@ function stickGroup(stick: Stick): GroupId | undefined {
   return undefined;
 }
 
-function nextEligible(group: Group, index: number, direction: 1 | -1): number {
+function nextChoice(group: Group, index: number, direction: 1 | -1): number {
   const length = group.items.length;
   const start = index < 0 ? (direction === 1 ? length - 1 : 0) : index;
   for (let distance = 1; distance <= length; distance++) {
     const candidate = (start + direction * distance + length) % length;
-    if (group.items[candidate]?.eligible) return candidate;
+    // Masquerade previews every unlock. Armory applies the choice immediately.
+    if (group.id === "masks" || group.items[candidate]?.eligible) return candidate;
   }
   return index;
 }
@@ -159,7 +161,8 @@ export function startHoldControls(
   }
 
   function syncOverrides(game: ReturnType<typeof state>) {
-    const ownsInput = (armoryFiltersWheel || armoryControlsBoots) && claimant("input.pad") === null;
+    const ownsInput =
+      (armoryFiltersWheel || armoryControlsBoots) && !inHall(game.map) && claimant("input.pad") === null;
     const hide = armoryFiltersWheel && ownsInput;
     if (hide !== wheelHidden) {
       if (permissions.has("input.write")) setArmoryWheelHidden(hide);
@@ -180,6 +183,7 @@ export function startHoldControls(
     const current = finished ?? session;
     if (
       !current?.active ||
+      inHall(game.map) ||
       game.mode !== "play" ||
       game.loading ||
       current.map !== game.map ||
@@ -209,7 +213,7 @@ export function startHoldControls(
           if (selected !== -1) return selected;
         }
         const index = group.initialIndex;
-        return group.items[index]?.eligible || (native && index === -1) ? index : nextEligible(group, -1, 1);
+        return group.items[index]?.eligible || (native && index === -1) ? index : nextChoice(group, -1, 1);
       });
       const positions = cursors.map((cursor, index) => {
         const group = groups[index];
@@ -220,7 +224,7 @@ export function startHoldControls(
       const window = strip
         ? mount(<GearCarousel items={groups[0]?.items ?? []} position={positions[0] ?? null} />, {
             surface: "hud",
-            ...(maskStrip.hidden ? { stack: false } : { region: "top-left" as const, margin: 14 }),
+            ...(maskStrip.hidden ? { stack: false } : { region: "top-left" as const, margin: LEGACY_HUD_MARGIN }),
             hideWithGame: true,
           })
         : undefined;
@@ -239,9 +243,9 @@ export function startHoldControls(
       const group = shown.groups[index];
       const cursor = cursors[index];
       if (!group || cursor === undefined) continue;
-      const next = nextEligible(group, cursor, step.direction);
+      const next = nextChoice(group, cursor, step.direction);
       const item = group.items[next];
-      if (!item?.eligible) continue;
+      if (!item || (!strip && !item.eligible)) continue;
       const shortcut = isShortcut(group.id);
       // Ranged weapons and spells share the same native slot. A one-item group can reclaim it.
       if (next === cursor && (!shortcut || shown.shortcut === item.actor)) continue;
@@ -264,7 +268,12 @@ export function startHoldControls(
       changed = true;
     }
     if (finished) {
-      if (native && current.choice) assignCarouselItem(current.choice.group, current.choice.item);
+      if (native && current.choice) {
+        const { group, item } = current.choice;
+        if (!assignCarouselItem(group, item)) {
+          notify(item.eligible ? `Longshot could not assign ${item.label}.` : `${item.label} · ${item.status}`);
+        }
+      }
       clearPanel();
       return;
     }
@@ -294,6 +303,7 @@ export function startHoldControls(
       game.mode !== "play" ||
       game.loading ||
       game.map === null ||
+      inHall(game.map) ||
       carouselWindowActive() ||
       claimant("input.pad") !== null
     ) {
@@ -343,18 +353,21 @@ export function startHoldControls(
     }
     draft.buttons[button] = false;
 
-    const wasActive = current.active;
-    if (!wasActive && now() - current.startedAt >= HOLD_MS) {
+    if (!current.active) {
+      // Take fresh edges on the first frame of the animation. A stick already
+      // steering the camera must return to centre before it can move a card.
+      if (now() - current.startedAt < HOLD_MS) {
+        current.stickReady = neutral(draft.right);
+        return;
+      }
       current.active = true;
-      current.stickReady = neutral(draft.right);
       current.bootsEnabled = kind === "armory" && readArmoryBoots().length > 0;
     }
-    if (!current.active) return;
 
     if (kind !== "armory") {
       draft.buttons.zl = false;
       draft.buttons.zr = false;
-      if (wasActive && previous) {
+      if (previous) {
         const left = buttons.zl && !previous.zl;
         const right = buttons.zr && !previous.zr;
         if (left !== right) current.steps.push({ group: "masks", direction: left ? -1 : 1 });
@@ -362,7 +375,7 @@ export function startHoldControls(
     } else {
       if (current.bootsEnabled) {
         for (const { button } of bootBindings) draft.buttons[button] = false;
-        if (wasActive && previous) {
+        if (previous) {
           const pressed = bootBindings.filter(({ button }) => buttons[button] && !previous[button]);
           if (pressed.length === 1 && pressed[0]) current.bootToggle = pressed[0].actor;
         }
@@ -371,11 +384,11 @@ export function startHoldControls(
       draft.right.x = 0;
       draft.right.y = 0;
       draft.buttons.rs = false;
-      if (wasActive && buttons.rs && previous && !previous.rs) {
+      if (buttons.rs && previous && !previous.rs) {
         current.stickReady = neutral(stick);
         current.steps.push({ group: "magic", direction: 1 });
       } else if (neutral(stick)) current.stickReady = true;
-      else if (wasActive && current.stickReady) {
+      else if (current.stickReady) {
         const group = stickGroup(stick);
         if (group !== undefined) {
           current.stickReady = false;

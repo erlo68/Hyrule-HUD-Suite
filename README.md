@@ -10,8 +10,10 @@ Change gear, swap masks and check the time without opening the pause menu. Hyrul
 
 ## Install
 
+**0.8.11 prerelease.** To equip the Lens of Truth and switch between unlocked masks without changing your loan, use a build containing [Longshot PR #4377](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/4377). Earlier builds show a hint for unsupported choices.
+
 1. Download the `.lsmod` from **Releases** and add it through the Longshot Launcher’s **Mods** page.
-2. Enable **Hyrule HUD Suite** and accept the prompt for its seven permissions.
+2. Enable **Hyrule HUD Suite** and accept the permissions prompt. This revision adds `settings.read` for Longshot’s **HUD layout** setting.
 3. In the game, open **Insert → Mods → Hyrule HUD Suite** to customise the displays and controls.
 
 If you still have the earlier local build under `magicbean/hyrule-hud-suite`, disable it before enabling `erlo68/hyrule-hud-suite`.
@@ -64,6 +66,7 @@ You can rebind **Equip Slingshot or bow** separately. If the shortcut shares Dow
 
 ### Idle HUD and item wheel
 
+- Armory stays directly under the D-pad. The suite moves the native **Echo Gem** indicator just to the right of Navi, even when Armory is off. This layout change applies at game startup. Other mods that edit the same player HUD layout can take precedence.
 - Turn off **Show Armory while idle** to see gear only while holding Down. Otherwise, each slot shows your current selection or a dimmed item you own. Armory remembers the last spell for each age.
 - Enable **Armory unequip slots** to put away a sword or shield. A minus sign marks the empty slot.
 - While Armory controls are active, the **LB / RB** wheel leaves out the bow, arrows and fairy spells. Bottles stay available. If another mod takes exclusive control of the controller, the original entries return.
@@ -72,11 +75,17 @@ You can rebind **Equip Slingshot or bow** separately. If the shortcut shares Dow
 
 ![Hold D-pad Up, browse masks and the Lens of Truth with LT or RT, then release Up to assign your selection](docs/images/masquerade-controls.svg)
 
-**Tap D-pad Up** to toggle the assigned mask or Lens. **Hold Up** to open Masquerade, browse with **LT / RT**, then **release Up** to assign the highlighted item. Masks you haven’t borrowed are dimmed. The triggers return to their normal bindings when the carousel closes.
+**Tap D-pad Up** to toggle the assigned mask or Lens. **Hold Up** and press **LT / RT** to browse the masks unlocked by shop progress, masks you previously acquired, your current assignment and the owned Lens. **Release Up** to assign a highlighted item that Longshot supports. The triggers return to normal when the carousel closes.
+
+Dimmed cards can be browsed. On Nightly 1725, use the pause menu to assign the Lens and the Happy Mask Shop to change your loan. Releasing Up on a dimmed card shows a hint and keeps your current assignment. See [Masquerade support and reproduction steps](docs/masquerade-hooks.md).
 
 ## Mod Settings
 
-Open **Insert → Mods → Hyrule HUD Suite** to change the displays, opacity, equipment options and hold buttons. The idle HUD, hold controls and boot controls start enabled. **Mods → Keybinds** flags shared keys and chords. If two suite shortcuts conflict, each shortcut’s other binding still works.
+Open **Insert → Mods → Hyrule HUD Suite** to change the displays, opacity, equipment options and hold buttons. The idle HUD, hold controls and boot controls start enabled. **Mods → Keybinds** flags shared keys and chords. The suite ignores duplicate shortcuts. Release the shared key or chord before using the other binding on that row.
+
+If a shortcut includes a carousel’s D-pad hold, Longshot reports the controller button and a held keyboard key as the same action. The suite ignores both on that shortcut row, even after a controller remap. A keyboard tap only gets through if you press and release it between game frames. For reliable keyboard use, clear the controller field or choose a button outside the carousel holds. Clearing the controller field for **Equip Slingshot or bow** also removes the shared tap.
+
+Both carousels accept new inputs as soon as they start opening. If the right stick was already moving the camera, centre it before flicking it to switch gear.
 
 ![Hyrule HUD Suite Mod Settings showing the module switches, time format, opacity sliders and carousel options](docs/images/mod-settings.png)
 
@@ -84,7 +93,9 @@ Open **Armory carousel** or **Masquerade carousel** in **Mods → Commands** for
 
 ## Compatibility
 
-Version **0.8.10** targets Longshot Nightly **1536**. Armory and Masquerade follow the game’s D-pad position, including at 21:9. Armory hides the original boots icon while it controls the assigned boots, even with its idle display off. Masquerade hides the mask or Lens icon only while open. Disabling either feature restores the corresponding icon without changing Link’s equipment.
+This prerelease was tested on Nightly **1725** and a Windows build with [Longshot PR #4377](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/4377). On ultrawide screens, **HUD layout → Middle 16:9** keeps the clock, wallet and gear in the central area even with **Ultrawide menus → Extended**. The suite hides its HUD and releases its carousel controls in the Hall of Fallen Foes.
+
+Armory hides the original boots icon while it controls the assigned boots, even with its idle display off. Masquerade hides the mask or Lens icon only while open. Disabling either feature restores the corresponding icon without changing Link’s equipment.
 
 Older builds may keep the original icons and placement. Equipping boots and assigning the Lens require Longshot’s native boots and accessory APIs. On builds with hold support but without equipment APIs, the carousels can still work as previews. Infinite Magic requires the native refill API. Armory supports stock equipment and mods that replace existing item IDs.
 

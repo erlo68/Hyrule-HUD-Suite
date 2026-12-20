@@ -9,6 +9,7 @@ import type { BootBinding } from "./boots-controls.ts";
 import { CAROUSELS, CAROUSEL_KINDS, openCarousel } from "./carousels.tsx";
 import { readArmoryBoots, readEquipment } from "./equipment.ts";
 import { armoryTapButton, padShortcutConflictsWithHold } from "./hold-controls.tsx";
+import { inHall } from "./hud-layout.ts";
 
 const SHORTCUTS = [
   ["clock_shortcut", "hud_of_time"],
@@ -24,32 +25,22 @@ type Shortcut =
 type Binding = Readonly<{ key: Shortcut; run(): void }>;
 
 function canonicalPad(chord: string | null) {
-  return chord
-    ?.toLowerCase()
+  if (!chord) return undefined;
+  const buttons = chord
+    .toLowerCase()
     .split("+")
     .map((button) =>
       button
+        .trim()
         .replace(/^dpad/, "")
         .replace(/^lstick$/, "ls")
         .replace(/^rstick$/, "rs"),
-    )
-    .sort()
-    .join("+");
+    );
+  return [...new Set(buttons)].sort().join("+");
 }
+
 function sameBinding(a: KeybindValue, b: KeybindValue) {
   return a.key === b.key && a.pad === b.pad;
-}
-
-function registerAction(key: Shortcut, configured: KeybindValue, effective: KeybindValue) {
-  if (sameBinding(configured, effective)) return action(key);
-
-  // Longshot snapshots the setting when it creates the action. Keep the player's binding for the Keybinds page.
-  settings.set(key, effective);
-  try {
-    return action(key);
-  } finally {
-    settings.set(key, configured);
-  }
 }
 
 export function startShortcuts(equipmentAvailable: boolean, armory: ReturnType<typeof mountArmoryHud>) {
@@ -57,14 +48,15 @@ export function startShortcuts(equipmentAvailable: boolean, armory: ReturnType<t
   const available: Binding[] = displays.map(([key, target]) => ({
     key,
     run: () => {
-      if (state().mode === "play") settings.set(target, !settings.get(target));
+      const game = state();
+      if (game.mode === "play" && !inHall(game.map)) settings.set(target, !settings.get(target));
     },
   }));
   for (const kind of CAROUSEL_KINDS) {
     available.push({ key: CAROUSELS[kind].shortcut, run: () => openCarousel(kind) });
   }
   available.push({ key: EQUIP_RANGED, run: () => armory.equipRanged() });
-  const actions = new Map<Shortcut, { handle: Action; binding: KeybindValue }>();
+  const actions = new Map<Shortcut, { handle: Action; binding: KeybindValue; press?: () => void }>();
   let sharedTap: ReturnType<typeof armoryTapButton>;
 
   function sync() {
@@ -77,31 +69,50 @@ export function startShortcuts(equipmentAvailable: boolean, armory: ReturnType<t
 
     sharedTap = undefined;
     for (const { key, run, binding, keyboard, pad } of configured) {
-      const equipRanged = key === EQUIP_RANGED;
-      const enabled = canRead && (!equipRanged || rangedEnabled);
-      const keyAvailable =
-        enabled &&
-        keyboard !== undefined &&
-        !configured.some((other) => other.key !== key && other.keyboard === keyboard);
-      const padAvailable =
-        enabled && pad !== undefined && !configured.some((other) => other.key !== key && other.pad === pad);
-      const tap = equipRanged && padAvailable ? armoryTapButton(binding.pad) : undefined;
-      if (tap) sharedTap = tap;
-      const effective: KeybindValue = {
-        key: keyAvailable ? binding.key : null,
-        pad: padAvailable && !padShortcutConflictsWithHold(binding.pad) ? binding.pad : null,
-      };
-      const useAction = effective.key !== null || effective.pad !== null;
-      const current = actions.get(key);
-      if (current && !sameBinding(current.binding, effective)) {
+      // Longshot rebinds live actions on settings changes. Never rewrite a
+      // player's keybind to filter it, even temporarily.
+      let current = actions.get(key);
+      if (current && (!canRead || !sameBinding(current.binding, binding))) {
         current.handle.release();
         actions.delete(key);
+        current = undefined;
       }
-      if (useAction && !actions.has(key)) {
-        const handle = registerAction(key, binding, effective);
-        handle.pressed.on(run);
-        actions.set(key, { handle, binding: effective });
+      if (!canRead || (!keyboard && !pad)) continue;
+      if (!current) {
+        const handle = action(key);
+        handle.pressed.on(() => actions.get(key)?.press?.());
+        current = { handle, binding };
+        actions.set(key, current);
       }
+      current.press = undefined;
+      if (key === EQUIP_RANGED && !rangedEnabled) continue;
+
+      const sameKey = configured.filter((other) => keyboard && other.key !== key && other.keyboard === keyboard);
+      const samePad = configured.filter((other) => pad && other.key !== key && other.pad === pad);
+      const reserved = padShortcutConflictsWithHold(binding.pad);
+      if (key === EQUIP_RANGED && !samePad.length) sharedTap = armoryTapButton(binding.pad);
+      const keyAllowed = !!keyboard && !sameKey.length;
+      const padAllowed = !!pad && !samePad.length && !reserved;
+      if (!keyAllowed && !padAllowed) continue;
+
+      // Actions see physical chords, while the carousel sees mapped buttons.
+      // On a reserved row only a between-frame keyboard tap is unambiguous.
+      // The carousel handles its own tap on release.
+      const { handle } = current;
+      if (reserved) {
+        current.press = () => {
+          if (!handle.held()) run();
+        };
+        continue;
+      }
+
+      // All actions sharing an input become held together, even after remapping.
+      const peers = sameKey.length ? sameKey : samePad;
+      current.press = () => {
+        if (peers.length && (handle.held() ? peers.every((peer) => actions.get(peer.key)?.handle.held()) : !keyAllowed))
+          return;
+        run();
+      };
     }
   }
 

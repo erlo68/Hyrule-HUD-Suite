@@ -1,4 +1,17 @@
+import { equipmentEligible } from "longshot/items";
 import type { FakeGame } from "longshot/testing";
+
+// Both hosts declare the same equipment API. Probe the independent Lens change
+// so the mask tests can still catch a broken quest step or unlock rule.
+export async function supportsUnlockedHeadgear(game: FakeGame) {
+  const lens = "Armor_GlassTruth";
+  game.setHeld(lens, 1);
+  await game.frames(1);
+  const supported = equipmentEligible("accessory", lens) === true;
+  game.setHeld(lens, 0);
+  await game.frames(1);
+  return supported;
+}
 
 const QUEST = "Step_SubEvent_MaskSalesman";
 const STEPS = [

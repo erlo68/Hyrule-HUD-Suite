@@ -1,4 +1,5 @@
 import type { FakeGame, Tests } from "longshot/testing";
+import { hudInset } from "../src/hud-layout.ts";
 
 const canvases = (game: FakeGame) => game.ui.findAll({ kind: "Canvas" }).flatMap((node) => game.ui.canvas(node));
 
@@ -6,6 +7,14 @@ const canvasLabels = (game: FakeGame) =>
   canvases(game)
     .filter((command) => command.op === "text")
     .map((command) => command.text);
+
+function plateLayout(game: FakeGame, label: string) {
+  const canvas = game.ui
+    .findAll({ kind: "Canvas" })
+    .find((node) => game.ui.canvas(node).some((cmd) => cmd.op === "text" && cmd.text === label));
+  if (!canvas) throw new Error(`Missing canvas for ${label}`);
+  return game.ui.layout(canvas);
+}
 
 function loadEquipment(game: FakeGame) {
   // This nightly's test runner accepts text flags, but its generated setFlag type only declares numeric values.
@@ -104,13 +113,7 @@ export default {
     assert.equal(header.getUint32(16), width);
     assert.equal(header.getUint32(20), height);
 
-    const boxFor = (label: string) => {
-      const canvas = game.ui
-        .findAll({ kind: "Canvas" })
-        .find((node) => game.ui.canvas(node).some((cmd) => cmd.op === "text" && cmd.text === label));
-      if (!canvas) return assert.fail(`Missing canvas for ${label}`);
-      return game.ui.layout(canvas);
-    };
+    const boxFor = (label: string) => plateLayout(game, label);
     const wallet = boxFor("83 / 200");
     const clock = boxFor("21:00");
     assert.equal(wallet.x, clock.x);
@@ -188,6 +191,12 @@ export default {
     await game.frames(2);
     assert.equal(game.setting("hud_of_time"), true);
     assert.equal(game.setting("rupee_counter"), true);
+    game.input.holdKey("F8");
+    await game.frames(3);
+    assert.equal(game.setting("hud_of_time"), true);
+    assert.equal(game.setting("rupee_counter"), true);
+    game.input.releaseKey("F8");
+    await game.frames(2);
     game.input.setPad({ buttons: { y: true } });
     await game.frames(2);
     assert.equal(game.setting("hud_of_time"), false);
@@ -204,14 +213,18 @@ export default {
     assert.equal(game.setting("hud_of_time"), false);
     assert.equal(game.setting("rupee_counter"), false);
     game.input.tapKey("F8");
+    await game.frames(2);
+    assert.equal(game.setting("hud_of_time"), false, "a held chord and its key share a single native action");
+    game.input.setPad({ buttons: { y: false } });
+    await game.frames(2);
+    game.input.tapKey("F8");
     game.input.tapKey("F9");
     await game.frames(2);
-    assert.equal(game.setting("hud_of_time"), true, "the keyboard works even while the blocked chord is held");
+    assert.equal(game.setting("hud_of_time"), true, "the keyboard works after releasing the blocked chord");
     assert.equal(game.setting("rupee_counter"), true);
     assert.deepEqual(game.setting("clock_shortcut"), { key: "F8", pad: "Y" });
     assert.deepEqual(game.setting("wallet_shortcut"), { key: "F9", pad: "Y" });
 
-    game.input.setPad({ buttons: { y: false } });
     game.setSetting("wallet_shortcut", { key: "F9", pad: "X" });
     await game.frames(2);
     game.input.setPad({ buttons: { y: true } });
@@ -220,11 +233,90 @@ export default {
     assert.equal(game.faults.length, 0);
   },
 
-  "all seven permissions are required at enable time": (game, assert) => {
+  "reordered chords conflict even when one shortcut has no keyboard alternative": async (game, assert) => {
+    game.enterMap("test-field");
+    game.setSetting("clock_shortcut", { key: "F7", pad: "L+R" });
+    game.setSetting("wallet_shortcut", { key: null, pad: "r + l" });
+    await game.frames(3);
+    game.input.setPad({ buttons: { l: true, r: true } });
+    await game.frames(3);
+    assert.equal(game.setting("hud_of_time"), true);
+    assert.equal(game.setting("rupee_counter"), true);
+    game.input.setPad({ buttons: { l: false, r: false } });
+    await game.frames(1);
+    game.input.holdKey("F7");
+    await game.frames(3);
+    assert.equal(game.setting("hud_of_time"), false);
+    assert.equal(game.setting("rupee_counter"), true);
+    assert.equal(game.faults.length, 0);
+  },
+
+  "the Hall suppresses plates, gear and holds, then restores them in the field": async (game, assert) => {
+    const visit = (map: string) => {
+      game.enterMap(map, { age: "adult", timeOfDay: 9.5 }).setPlayer({ rupees: 83, maxRupees: 200 });
+      loadEquipment(game);
+    };
+    visit("HyruleField_Adult");
+    await game.frames(2);
+    game.input.setPad({ buttons: { dpadDown: true } });
+    await game.frames(20);
+    assert.equal(game.input.gameReads.buttons.dpadDown, false);
+    for (const map of ["EnemyMuseum", "BossRushIntervalRoom", "GohmaStage"]) {
+      visit(map);
+      await game.frames(3);
+      game.input.setPad({ buttons: { dpadDown: false, dpadUp: true, zr: true } });
+      await game.frames(20);
+      assert.deepEqual(canvasLabels(game), [], map);
+      assert.equal(game.ui.nodes("hud").filter((node) => node.kind === "Icon").length, 0, map);
+      assert.equal(game.input.gameReads.buttons.dpadUp, true);
+      assert.equal(game.input.gameReads.buttons.zr, true);
+      game.input.setPad({ buttons: { dpadUp: false, zr: false } });
+      await game.frames(2);
+    }
+    visit("InsideTheDekuTree");
+    await game.frames(3);
+    assert.deepEqual(canvasLabels(game).sort(), ["09:30", "83 / 200"]);
+    assert.equal(game.ui.image("item:Weapon_Sword_Master").src, "item:Weapon_Sword_Master");
+    assert.equal(game.faults.length, 0);
+  },
+
+  "clock and wallet follow live HUD layout changes at 21:9 with Extended menus": async (game, assert) => {
+    const widescreen = game.systemMod("widescreen");
+    widescreen.setSetting("ultrawide_menus", 3).setSetting("hud_layout", 0);
+    game.ui.host(game.manifest.id, "settings", { width: 2520, height: 1080 });
+    game.enterMap("test-field", { timeOfDay: 21 }).setPlayer({ rupees: 83, maxRupees: 200 });
+    await game.frames(2);
+    const clock = plateLayout(game, "21:00");
+    const wallet = plateLayout(game, "83 / 200");
+
+    widescreen.setSetting("hud_layout", 1);
+    await game.frames(3);
+    assert.deepEqual(plateLayout(game, "21:00"), { ...clock, x: clock.x + 300 });
+    assert.deepEqual(plateLayout(game, "83 / 200"), { ...wallet, x: wallet.x + 300 });
+
+    widescreen.setSetting("hud_layout", 0);
+    await game.frames(3);
+    assert.deepEqual(plateLayout(game, "21:00"), clock);
+    assert.deepEqual(plateLayout(game, "83 / 200"), wallet);
+    assert.equal(game.faults.length, 0);
+  },
+
+  "Middle 16:9 insets only the excess width, in virtual HUD pixels": (_game, assert) => {
+    const wide = { width: 2520, height: 1080, scale: 1 };
+    assert.equal(hudInset(wide, false), 0);
+    assert.equal(hudInset(wide, true), 300);
+    assert.equal(hudInset({ width: 3440, height: 1440, scale: 4 / 3 }, true), 330);
+    assert.equal(hudInset({ width: 1920, height: 1080, scale: 1 }, true), 0);
+    assert.equal(hudInset({ width: 1280, height: 1024, scale: 2 / 3 }, true), 0);
+    assert.equal(hudInset(null, true), 0);
+  },
+
+  "all eight permissions are required at enable time": (game, assert) => {
     assert.deepEqual([...(game.manifest.permissions ?? [])].sort(), [
       "input.read",
       "input.write",
       "items.read",
+      "settings.read",
       "state.read",
       "state.write",
       "ui.hud",

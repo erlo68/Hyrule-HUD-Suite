@@ -15,19 +15,24 @@ The clock stacks above the wallet at the bottom left. Both panels hide in the pa
 order. Reposition these two panels through **Mods → HUD layout**. Armory and Masquerade follow the game's D-pad
 icon positions when available, including when switching between 16:9 and 21:9.
 
-Version **0.8.10** targets Longshot Nightly **1536**. The Armory idle display needs `game.flags.text`. Boots
+The suite moves the native Echo Gem indicator just to the right of Navi, leaving the space below the D-pad for
+Armory. Longshot applies the layout patch at startup, so the Gem stays there even with Armory off. If another mod
+changes the same player HUD layout, check the mod load order.
+
+This development version targets Longshot Nightly **1725**. The Armory idle display needs `game.flags.text`. Boots
 controls require Longshot's boots assignment and wear APIs, and Infinite Magic requires the native refill API.
 
 On supported builds, Armory hides the original boots picture while it controls the assigned boots, even with its
 idle display off. Masquerade hides the mask or Lens picture while its carousel or preview is open. Closing
-Masquerade or turning off Armory boots controls restores the corresponding picture. Older builds keep both
-stock icons and use the previous positioning.
+Masquerade or turning off Armory boots controls restores the corresponding picture. Builds without D-pad HUD
+support keep both stock icons and the previous width-based positions for Armory and Masquerade.
 
 The clock and wallet backgrounds start at 60% opacity. The sliders range from 0% (icons and text only) to 100% (the original plate).
 
 ## Permissions
 
-Longshot asks for all seven required permissions together before the suite starts. Accept that prompt to enable the
+Longshot asks for all eight required permissions together before the suite starts. The suite reads only the
+HUD layout setting from the widescreen mod through `settings.read`. Accept the prompt to enable the
 suite. Longshot keeps those grants in the same profile until they are cleared, such as when a local package replacement
 changes the mod's contents.
 
@@ -35,19 +40,27 @@ changes the mod's contents.
 
 Display and browser shortcuts start unbound. Set them in **Mod Settings** or **Mods → Keybinds**, where Longshot marks
 shared keys and chords, including conflicts with the base controls. The suite disables duplicate bindings for its
-own shortcuts. A shortcut's other binding stays available if it is distinct. Ordinary controller shortcuts leave the
+own shortcuts. Release the shared input before using the other binding on that row. Ordinary controller shortcuts leave the
 buttons available to the game.
+
+If a shortcut includes a carousel hold button, the suite ignores held inputs on that shortcut row, including a held
+keyboard key. Longshot only distinguishes a key tap that begins and ends between frames. The carousel still handles
+the mapped D-pad tap and hold. For reliable keyboard input, choose a different controller binding or clear it.
+Clearing it on **Equip Slingshot or bow** also removes the shared tap.
 
 Carousel hold controls start enabled. Change **Enable carousel hold controls** in Hyrule HUD Suite's Mod Settings or under **Mods → Commands**.
 Use **Masquerade hold button** or **Armory hold button** to change or disable that hold.
+You can switch items as soon as the carousel starts opening. Release any trigger you were already holding or centre
+the right stick before using it again.
 
 Turn off **Show Armory while idle** to hide the entire Armory display between holds. You can toggle the idle display with its own optional shortcut.
 An idle category with no selection shows one owned option in a dimmed card. Sword and shield slots keep their empty marker when the optional unequip slots are enabled.
 
 - **D-pad Up** toggles the assigned mask or Lens when tapped. Hold it for 200 ms to open the animated Masquerade
   carousel near the D-pad HUD. Use **LT / RT** to browse headgear and release Up to assign the selection and restore
-  the triggers. Masks unlocked at the shop are dimmed until borrowed. A build with Lens support in the accessory API
-  can assign the Lens from Masquerade.
+  the triggers. Nightly 1725 dims shop masks until borrowed. On builds that let you assign a mask without borrowing
+  it, the preview shows **Unlocked**. **In inventory** means you carry the mask. A build with Lens support in the
+  accessory API can assign the Lens from Masquerade.
 - **Equip Slingshot or bow** defaults to **D-pad Down** and has its own keyboard or controller binding. A tap equips
   Child Link’s Slingshot or Adult Link’s bow with the saved arrow type when there is ammunition. The bow defaults to normal arrows.
   The bottom slot shows the Slingshot as soon as Child Link obtains it, even with a spell selected. When the ranged shortcut

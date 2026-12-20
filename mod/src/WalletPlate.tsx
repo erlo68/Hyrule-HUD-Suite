@@ -1,8 +1,9 @@
 // Based on Always-On Rupee Counter by PixelSage.
 import { state } from "longshot/player";
-import { Box, Canvas, Icon, useGame, useSetting } from "longshot/ui";
+import { Canvas, Icon, useGame, useSetting } from "longshot/ui";
 
-import { backgroundStyle, plate, withOpacity } from "./plate.ts";
+import { HudPlate } from "./HudPlate.tsx";
+import { plate, withOpacity } from "./plate.ts";
 
 // These are the item textures used by the game's rupee HUD. Longshot resolves them from the player's game.
 const WALLET_ICONS = { basic: "Obj_Rupee_Green", adult: "Obj_Rupee_Blue", giant: "Obj_Rupee_Red" } as const;
@@ -24,7 +25,7 @@ export function WalletPlate() {
         : WALLET_ICONS.basic;
 
   return (
-    <Box style={backgroundStyle(opacity)}>
+    <HudPlate opacity={opacity}>
       <Canvas
         style={plate.face}
         onDraw={(d) => {
@@ -35,6 +36,6 @@ export function WalletPlate() {
         }}
       />
       <Icon style={plate.walletIcon} item={icon} />
-    </Box>
+    </HudPlate>
   );
 }

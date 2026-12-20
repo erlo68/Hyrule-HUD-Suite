@@ -9,6 +9,7 @@ import { Box, Icon, Pressable, Text, Window, mount, notify, styles, useState } f
 import type { EquipmentSlot, Subscription } from "longshot";
 import type { Mounted, StyleRef } from "longshot/ui";
 import { dpadOverride } from "./dpad-hud.ts";
+import { inHall } from "./hud-layout.ts";
 
 import {
   ARMOR,
@@ -179,6 +180,20 @@ export function hasSlingshot() {
   return canReadInventory() && (inventory.held(SLINGSHOT) ?? 0) > 0;
 }
 
+export function maskStatus({
+  equipped,
+  carried,
+  eligible,
+}: {
+  equipped: boolean;
+  carried: boolean;
+  eligible: boolean;
+}) {
+  if (equipped) return "Assigned mask";
+  if (carried) return "In inventory";
+  return eligible ? "Unlocked" : "Available at the Mask Shop";
+}
+
 export function snapshotCarousel(kind: Carousel, unequipSlots?: boolean): readonly Group[] {
   const canReadItems = canReadInventory();
   const canReadEquipment = has("game.flags.text");
@@ -187,18 +202,14 @@ export function snapshotCarousel(kind: Carousel, unequipSlots?: boolean): readon
 
   if (kind === "masquerade") {
     const current = canReadEquipment ? readEquipment("EquipHeadArmor") : null;
-    const items = unlockedMasks().map<Item>(({ actor, label }) => {
+    const items = unlockedMasks(current).map<Item>(({ actor, label }) => {
       const equipped = actor === current;
       const nativeEligible =
         canReadItems && has("items.equipmentEligible") ? inventory.equipmentEligible("accessory", actor) : null;
       // Some builds report masks under the pouch item name.
       const carried = (countOf(actor) ?? 0) > 0 || (countOf(actor.replace("Armor_Child_Mask_", "Item_Mask_")) ?? 0) > 0;
       const eligible = equipped || (nativeEligible ?? carried);
-      const status = equipped
-        ? "Assigned mask"
-        : carried || nativeEligible
-          ? "In inventory"
-          : "Available at the Mask Shop";
+      const status = maskStatus({ equipped, carried, eligible });
       return { actor, label, status, equipped, eligible };
     });
     const lensAssigned = current === LENS_OF_TRUTH;
@@ -211,7 +222,11 @@ export function snapshotCarousel(kind: Carousel, unequipSlots?: boolean): readon
       items.push({
         actor: LENS_OF_TRUTH,
         label: "Lens of Truth",
-        status: lensAssigned ? "Assigned headgear" : eligible ? "In inventory" : "Requires Lens assignment support",
+        status: lensAssigned
+          ? "Assigned headgear"
+          : eligible
+            ? "In inventory"
+            : "Assign in the pause menu on this build",
         equipped: lensAssigned,
         eligible,
       });
@@ -439,6 +454,8 @@ function close() {
 }
 
 export function openCarousel(kind: Carousel) {
+  const game = state();
+  if (inHall(game.map)) return;
   const spec = CAROUSELS[kind];
   if (!settings.get(spec.setting)) {
     notify(`Enable ${spec.title} in Hyrule HUD Suite settings first.`);
@@ -448,7 +465,6 @@ export function openCarousel(kind: Carousel) {
     close();
     return;
   }
-  const game = state();
   if (game.mode !== "play" || game.loading || game.map === null) {
     notify("Open the carousel during gameplay.");
     return;

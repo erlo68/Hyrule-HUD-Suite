@@ -14,6 +14,7 @@ import { registerCarousels } from "./carousels.tsx";
 import { minuteOfDay } from "./clock.ts";
 import { supportsBootsControls } from "./equipment.ts";
 import { startHoldControls } from "./hold-controls.tsx";
+import { inHall } from "./hud-layout.ts";
 import { startMagic } from "./magic.ts";
 import { startShortcuts } from "./shortcuts.ts";
 
@@ -24,7 +25,7 @@ function startStatusHud() {
 
   function sync() {
     const game = state();
-    const playing = game.mode === "play" && !game.loading;
+    const playing = game.mode === "play" && !game.loading && !inHall(game.map);
     const showWallet = playing && get("rupee_counter") && playerState()?.rupees != null;
     const showClock = playing && get("hud_of_time") && minuteOfDay(game.timeOfDay) !== null;
 
