@@ -43,6 +43,19 @@ including on an age change, layout change or reload. No inventory or save edits 
 Check Child and Adult Link with and without the Gem, including Adult Link with boots. Test the idle and
 expanded layouts at 16:9 and ultrawide with both Screen's edges and Middle 16:9.
 
+## Native area names and HUD draw order
+
+The small location title belongs to the game's `Location_00` layout. Keep its original coordinates, animation,
+shadow and underline. The clock and wallet should draw behind it. The optional area-name banner at the top
+of the screen is a separate Longshot feature.
+
+When `has("ui.hud.underGameHud")` is true, the suite mounts just the clock and wallet with
+`{ surface: "hud", underGameHud: true }`. Their region, margin and stacking stay the same. Longshot draws
+them into the gameplay picture before the native interface, so the area title can fade over the panels.
+The game's linear-light blend makes translucent dark plates look lighter on bright ground. For that layer
+only, the suite adjusts background opacity to keep the overlay's contrast. Icons and text stay unchanged.
+Nightly 1959 lacks that hook. It gets ordinary HUD roots in the same position, where they can cover the title.
+
 ## Magic hooks
 
 | Hook or API operation | Required behaviour |

@@ -1,9 +1,7 @@
-import type { FakeGame, Tests, UiDraw } from "longshot/testing";
+import type { Tests } from "longshot/testing";
 
 import { formatTime, isDaytime, minuteOfDay } from "../src/clock.ts";
-
-const command = (game: FakeGame, op: UiDraw["op"]): UiDraw | undefined => game.ui.canvas().find((c) => c.op === op);
-const shownTime = (game: FakeGame): string | undefined => command(game, "text")?.text as string | undefined;
+import { checkOpacity, plate } from "./hud-plate.ts";
 
 export default {
   "formats every edge of the 12-hour and 24-hour clocks": (_game, assert) => {
@@ -33,8 +31,8 @@ export default {
       .setSetting("hyrule_armory", false)
       .enterMap("test-field", { timeOfDay: 9.5 });
     await game.frames(1);
-    assert.equal(shownTime(game), "09:30");
-    assert.deepEqual(game.ui.layout(game.ui.find({ kind: "Box" })), { x: 28, y: 996, width: 188, height: 56 });
+    assert.equal(plate(game, "clock").label, "09:30");
+    assert.deepEqual(plate(game, "clock").bounds, { x: 28, y: 996, width: 192, height: 56 });
   },
 
   "draws the clock at the same size and edge margin at 21:9": async (game, assert) => {
@@ -52,11 +50,11 @@ export default {
       .setSetting("hyrule_armory", false)
       .enterMap("test-field", { timeOfDay: 23 + 59 / 60 });
     await game.frames(1);
-    assert.equal(shownTime(game), "23:59");
-    assert.deepEqual(game.ui.layout(game.ui.find({ kind: "Box" })), {
+    assert.equal(plate(game, "clock").label, "23:59");
+    assert.deepEqual(plate(game, "clock").bounds, {
       x: 28,
       y: height - 28 - 56,
-      width: 188,
+      width: 192,
       height: 56,
     });
     assert.notDeepEqual(game.ui.snapshot(), blank, "the clock is painted at ultrawide resolution");
@@ -65,27 +63,22 @@ export default {
   "draws a sun by day and a moon by night": async (game, assert) => {
     game.setSetting("rupee_counter", false).enterMap("test-field", { timeOfDay: 12 });
     await game.frames(1);
-    assert.ok(
-      game.ui.canvas().some((c) => c.op === "circle" && c.r === 8),
-      "the sun",
-    );
-    assert.ok(!game.ui.canvas().some((c) => c.op === "path"), "no moon by day");
+    assert.equal(plate(game, "clock").icon.src, "images/sun.png");
     game.setState({ timeOfDay: 21 });
     await game.frames(1);
-    assert.ok(
-      game.ui.canvas().some((c) => c.op === "path"),
-      "the crescent moon",
-    );
-    assert.ok(!game.ui.canvas().some((c) => c.op === "circle" && c.r === 8), "no sun at night");
+    assert.equal(plate(game, "clock").icon.src, "images/moon.png");
   },
 
   "the 12 Hour setting changes the same clock": async (game, assert) => {
     game.setSetting("rupee_counter", false).enterMap("test-field", { timeOfDay: 13.25 });
     await game.frames(1);
-    assert.equal(shownTime(game), "13:15");
+    assert.equal(plate(game, "clock").label, "13:15");
     game.setSetting("time_format", 0);
     await game.frames(1);
-    assert.equal(shownTime(game), "1:15 PM");
+    assert.equal(plate(game, "clock").label, "1:15 PM");
+    game.setState({ timeOfDay: 0 });
+    await game.frames(1);
+    assert.equal(plate(game, "clock").label, "12:00 AM");
   },
 
   "clock plate opacity fades continuously without changing the icon, time, or layout": async (game, assert) => {
@@ -93,32 +86,7 @@ export default {
       .setSetting("rupee_counter", false)
       .setSetting("hyrule_armory", false)
       .enterMap("test-field", { timeOfDay: 21 });
-    await game.frames(2);
-    const box = game.ui.find({ kind: "Box" });
-    const layout = game.ui.layout(box);
-    const text = command(game, "text");
-    const moon = command(game, "path");
-    assert.deepEqual(game.ui.look(box).background, game.ui.color("#111a2b8b"));
-    assert.deepEqual(command(game, "line")?.color, game.ui.color("#d8c17a4d"));
-
-    game.setSetting("time_background_opacity", 50);
-    await game.frames(2);
-    assert.deepEqual(game.ui.look(box).background, game.ui.color("#111a2b74"));
-    assert.deepEqual(command(game, "line")?.color, game.ui.color("#d8c17a40"));
-    assert.deepEqual(command(game, "text"), text);
-    assert.deepEqual(command(game, "path"), moon);
-
-    game.setSetting("time_background_opacity", 0);
-    await game.frames(2);
-    assert.deepEqual(game.ui.look(box).background, game.ui.color("#00000000"));
-    assert.deepEqual(game.ui.layout(box), layout);
-    assert.equal(shownTime(game), "21:00");
-    assert.ok(command(game, "path"), "the moon stays visible");
-    assert.equal(command(game, "line"), undefined, "the decorative divider disappears");
-
-    game.setSetting("time_background_opacity", 100);
-    await game.frames(2);
-    assert.deepEqual(game.ui.look(box).background, game.ui.color("#111a2be8"));
+    await checkOpacity(game, assert, "clock", "21:00", "images/moon.png");
   },
 
   "sends nothing until the displayed minute changes": async (game, assert) => {
@@ -132,7 +100,7 @@ export default {
     assert.equal(game.ui.commits, commits, "the same displayed minute");
     game.setState({ timeOfDay: 10 + 60 / 3600 });
     await game.frames(1);
-    assert.equal(shownTime(game), "10:01");
+    assert.equal(plate(game, "clock").label, "10:01");
     assert.equal(game.ui.commits, commits + 1);
   },
 

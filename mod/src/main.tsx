@@ -13,15 +13,23 @@ import { BOOT_BUTTON_SETTINGS } from "./boots-controls.ts";
 import { registerCarousels } from "./carousels.tsx";
 import { minuteOfDay } from "./clock.ts";
 import { supportsBootsControls } from "./equipment.ts";
+import { startGiantWallet } from "./giant-wallet.ts";
 import { startHoldControls } from "./hold-controls.tsx";
 import { inHall } from "./hud-layout.ts";
 import { startMagic } from "./magic.ts";
+import { UNDER_GAME_HUD } from "./plate.ts";
 import { startShortcuts } from "./shortcuts.ts";
 
 function startStatusHud() {
   let wallet: Mounted | undefined;
   let clock: Mounted | undefined;
-  const placement = { surface: "hud", region: "bottom-left", margin: 28 } as const;
+  // Older runtimes reject unknown mount options. Keep the same stack and let the game paint its area title last.
+  const placement = {
+    surface: "hud",
+    region: "bottom-left",
+    margin: 28,
+    ...(UNDER_GAME_HUD ? { underGameHud: true } : {}),
+  } as const;
 
   function sync() {
     const game = state();
@@ -52,6 +60,7 @@ function startStatusHud() {
 }
 
 startStatusHud();
+startGiantWallet();
 const equipmentAvailable = has("game.flags.text");
 if (has("settings.setLocked") && !supportsBootsControls()) {
   for (const id of ["boots_carousel", ...BOOT_BUTTON_SETTINGS] as const) {

@@ -2,23 +2,36 @@
 id = "erlo68/hyrule-hud-suite"
 name = "Hyrule HUD Suite"
 author = "PixelSage (original author)"
-version = "0.8.11"
+version = "0.8.12"
 license = "GPL-3.0-or-later"
-description = "PixelSage's Hyrule HUD mods for Longshot. Toggle each feature independently. **HUD of Time** shows a 12- or 24-hour clock with a sun or moon. The **rupee counter** shows your balance and optional wallet limit. Both have opacity sliders. **Armory** shows your gear under the D-pad. The suite moves the Echo Gem beside Navi even when Armory is off. Hold D-pad Down and flick the right stick for tunics, swords, shields or arrows. Click R3 for fairy magic. With Armory open, LT toggles Hover Boots and RT toggles Iron Boots. Tap Down for the Slingshot or bow. **Masquerade** shows unlocked masks and the owned Lens of Truth. Hold D-pad Up and browse with LT or RT. Release to assign an eligible item or see a hint for a dimmed one. The HUD follows Middle 16:9 even with Extended menus and hides in the Hall of Fallen Foes. **Infinite Magic** refills an acquired magic meter. [Full controls and credits](https://github.com/erlo68/Hyrule-HUD-Suite#features)"
+description = "PixelSage's Hyrule HUD mods for Longshot. **HUD of Time** shows a 12- or 24-hour clock with a sun or moon. The **rupee counter** turns gold when full. Optionally raise the Giant's Wallet limit to 9,999. Choose Fancy or Low-key, size and opacity for each display. **Armory** shows gear under the D-pad. The suite moves the Echo Gem beside Navi even with Armory off. Hold D-pad Down and flick the right stick for tunics, swords, shields or arrows. Click R3 for fairy magic. LT toggles Hover Boots and RT toggles Iron Boots. Tap Down for the Slingshot or bow. **Masquerade** shows unlocked masks and the owned Lens of Truth. Hold D-pad Up and browse with LT or RT. Release to assign an eligible item or see a hint for a dimmed one. The HUD follows Middle 16:9 with Extended menus and hides in the Hall of Fallen Foes. **Infinite Magic** refills an acquired magic meter. [Full controls and credits](https://github.com/erlo68/Hyrule-HUD-Suite#features)"
 sourceCode = "https://github.com/erlo68/Hyrule-HUD-Suite"
 api = "0.1"
 runtime = "js"
 multiplayer = "host"
 entry = "src/main.tsx"
-permissions = ["state.read", "ui.hud", "input.read", "input.write", "ui.window", "items.read", "state.write", "settings.read"]
+permissions = ["state.read", "ui.hud", "input.read", "input.write", "ui.window", "items.read", "state.write", "settings.read", "storage"]
 reads = ["system/widescreen:hud_layout"]
 requires = ["game.state", "game.state.timeOfDay", "player.state", "player.state.rupees"]
 
 [game]
 builds = ["*"]
 
+[[saveFlags]]
+id = "giant_wallet_extended"
+kind = "switch"
+
+[[settings]]
+id = "carousel_hold_controls"
+group = "Shared Controls"
+type = "toggle"
+label = "Enable carousel hold controls"
+default = true
+help = "Enable the configured hold buttons for Armory and Masquerade."
+
 [[settings]]
 id = "hud_of_time"
+group = "HUD of Time"
 type = "toggle"
 label = "HUD of Time"
 default = true
@@ -26,14 +39,34 @@ help = "Show the game clock and the sun or moon on the HUD."
 
 [[settings]]
 id = "time_format"
+group = "HUD of Time"
 type = "choice"
 label = "Time format"
 options = ["12 Hour", "24 Hour"]
 default = 1
-help = "Choose how HUD of Time formats the game's clock."
+help = "Show AM or PM in 12-hour mode or use a 24-hour clock."
+
+[[settings]]
+id = "clock_style"
+group = "HUD of Time"
+type = "choice"
+label = "Clock style"
+options = ["Fancy", "Low-key"]
+default = 0
+help = "Choose a gold dial on a brushstroke or a slim, rounded strip with an unframed sun or moon."
+
+[[settings]]
+id = "clock_size"
+group = "HUD of Time"
+type = "choice"
+label = "Clock size"
+options = ["Small", "Medium", "Large"]
+default = 1
+help = "Resize the sun or moon, time and background together."
 
 [[settings]]
 id = "time_background_opacity"
+group = "HUD of Time"
 type = "slider"
 label = "HUD of Time background opacity"
 min = 0
@@ -44,7 +77,16 @@ unit = "%"
 help = "Fade the clock's plate. At 0% only the sun or moon and time remain."
 
 [[settings]]
+id = "clock_shortcut"
+group = "HUD of Time"
+type = "keybind"
+label = "Toggle HUD of Time"
+default = {}
+help = "Optional keyboard or controller shortcut. Duplicate suite bindings are inactive. Check Mods → Keybinds for other conflicts."
+
+[[settings]]
 id = "rupee_counter"
+group = "Rupee Counter"
 type = "toggle"
 label = "Always-On Rupee Counter"
 default = true
@@ -52,21 +94,51 @@ help = "Show Link's wallet count whenever the gameplay HUD is visible."
 
 [[settings]]
 id = "rupee_format"
+group = "Rupee Counter"
 type = "choice"
 label = "Rupee display"
 options = ["Current Only", "Current & Max"]
 default = 1
-help = "Choose whether to show the wallet capacity beside the current count."
+help = "Choose whether to show the wallet limit. The count turns gold at capacity in either mode."
+
+[[settings]]
+id = "rupee_style"
+group = "Rupee Counter"
+type = "choice"
+label = "Rupee counter style"
+options = ["Fancy", "Low-key"]
+default = 0
+help = "Show the gem in a gold frame on a brushstroke or unframed on a slim, rounded strip."
+
+[[settings]]
+id = "rupee_size"
+group = "Rupee Counter"
+type = "choice"
+label = "Rupee counter size"
+options = ["Small", "Medium", "Large"]
+default = 1
+help = "Resize the gem, balance and background together, independently of the clock."
 
 [[settings]]
 id = "wallet_colors"
+group = "Rupee Counter"
 type = "toggle"
 label = "Wallet upgrade colors"
 default = true
-help = "Use the game's green, blue or red rupee icon based on wallet capacity. Off uses the standard green icon."
+help = "Match the rupee color to your wallet size. Turn this off to keep the green rupee."
+
+[[settings]]
+id = "giant_wallet_9999"
+group = "Rupee Counter"
+type = "toggle"
+label = "9,999-rupee Giant's Wallet"
+scope = "save"
+default = false
+help = "Raise the Giant's Wallet limit from 1,000 to 9,999 on this save. Smaller wallets keep their normal limits. Spend down to 1,000 or less before switching back."
 
 [[settings]]
 id = "rupee_background_opacity"
+group = "Rupee Counter"
 type = "slider"
 label = "Rupee counter background opacity"
 min = 0
@@ -77,80 +149,40 @@ unit = "%"
 help = "Fade the rupee counter's plate. At 0% only the icon and count remain."
 
 [[settings]]
-id = "hyrule_armory"
-type = "toggle"
-label = "Show Armory while idle"
-default = true
-help = "Show equipped gear and remembered shortcuts under the D-pad. An owned item appears dimmed in categories with no selection. Turn off to show Armory only while holding its button."
+id = "wallet_shortcut"
+group = "Rupee Counter"
+type = "keybind"
+label = "Toggle rupee counter"
+default = {}
+help = "Optional keyboard or controller shortcut. Duplicate suite bindings are inactive. Check Mods → Keybinds for other conflicts."
 
 [[settings]]
 id = "armory_carousel"
+group = "Armory"
 type = "toggle"
 label = "Armory carousel"
 default = true
 help = "Enable the sword, armor, shield, ranged weapon and fairy magic carousel and its browser."
 
 [[settings]]
+id = "hyrule_armory"
+group = "Armory"
+type = "toggle"
+label = "Show Armory while idle"
+default = true
+help = "Show equipped gear and remembered shortcuts under the D-pad. An owned item appears dimmed in categories with no selection. Turn off to show Armory only while holding its button."
+
+[[settings]]
 id = "armory_unequip_slots"
+group = "Armory"
 type = "toggle"
 label = "Armory unequip slots"
 default = false
 help = "Add an Unequip card to the sword and shield stacks. Show the empty slot on the idle HUD when selected."
 
 [[settings]]
-id = "masquerade_carousel"
-type = "toggle"
-label = "Masquerade carousel"
-default = true
-help = "Show unlocked masks and the Lens of Truth. While open, Masquerade hides the original headgear icon on supported builds."
-
-[[settings]]
-id = "boots_carousel"
-type = "toggle"
-label = "Armory boots controls"
-default = true
-help = "Toggle special boots in Armory. Unworn pairs are dimmed. While these controls are active, Armory hides the original boots icon on supported builds."
-
-[[settings]]
-id = "hover_boots_button"
-type = "choice"
-label = "Toggle Hover Boots in Armory"
-options = ["Off", "LT / L2 / ZL", "RT / R2 / ZR", "LB / L1 / L", "RB / R1 / R", "A / Cross", "B / Circle", "X / Square", "Y / Triangle", "L3", "Plus / Menu", "Minus / View", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right"]
-default = 1
-help = "Controller button while Armory is open. A duplicate Boots button or the Armory hold button is ignored."
-
-[[settings]]
-id = "iron_boots_button"
-type = "choice"
-label = "Toggle Iron Boots in Armory"
-options = ["Off", "LT / L2 / ZL", "RT / R2 / ZR", "LB / L1 / L", "RB / R1 / R", "A / Cross", "B / Circle", "X / Square", "Y / Triangle", "L3", "Plus / Menu", "Minus / View", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right"]
-default = 2
-help = "Controller button while Armory is open. A duplicate Boots button or the Armory hold button is ignored."
-
-[[settings]]
-id = "carousel_hold_controls"
-type = "toggle"
-label = "Enable carousel hold controls"
-default = true
-help = "Enable the configured hold buttons for Armory and Masquerade."
-
-[[settings]]
-id = "infinite_magic"
-type = "toggle"
-label = "Infinite Magic"
-default = false
-help = "Refill Link's acquired magic meter during gameplay using the game's own refill."
-
-[[settings]]
-id = "mask_hold_button"
-type = "choice"
-label = "Masquerade hold button"
-options = ["Off", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right"]
-default = 1
-help = "Tap D-pad Up to toggle the assigned headgear. Hold the configured button, use LT and RT to browse, and release to assign on supported builds."
-
-[[settings]]
 id = "armory_hold_button"
+group = "Armory"
 type = "choice"
 label = "Armory hold button"
 options = ["Off", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right"]
@@ -159,27 +191,15 @@ help = "Hold and flick the right stick up for tunics, down for the Slingshot or 
 
 [[settings]]
 id = "equip_arrow_shortcut"
+group = "Armory"
 type = "keybind"
 label = "Equip Slingshot or bow"
 default = { pad = "dpadDown" }
 help = "Equip Child Link's Slingshot or Adult Link's saved arrow. The default shares D-pad Down with the Armory hold. With no usable ranged weapon, the tap reaches the game unless Armory can toggle the assigned boots."
 
 [[settings]]
-id = "clock_shortcut"
-type = "keybind"
-label = "Toggle HUD of Time"
-default = {}
-help = "Optional keyboard or controller shortcut. Duplicate suite bindings are inactive. Check Mods → Keybinds for other conflicts."
-
-[[settings]]
-id = "wallet_shortcut"
-type = "keybind"
-label = "Toggle rupee counter"
-default = {}
-help = "Optional keyboard or controller shortcut. Duplicate suite bindings are inactive. Check Mods → Keybinds for other conflicts."
-
-[[settings]]
 id = "armory_shortcut"
+group = "Armory"
 type = "keybind"
 label = "Toggle Armory idle display"
 default = {}
@@ -187,14 +207,67 @@ help = "Optional keyboard or controller shortcut. Duplicate suite bindings are i
 
 [[settings]]
 id = "open_armory_carousel"
+group = "Armory"
 type = "keybind"
 label = "Open Armory carousel"
 default = {}
 help = "Optional shortcut for opening the Armory browser. Check Mods → Keybinds for conflicts."
 
 [[settings]]
+id = "boots_carousel"
+group = "Armory Boots"
+type = "toggle"
+label = "Armory boots controls"
+default = true
+help = "Toggle special boots in Armory. Unworn pairs are dimmed. While these controls are active, Armory hides the original boots icon on supported builds."
+
+[[settings]]
+id = "hover_boots_button"
+group = "Armory Boots"
+type = "choice"
+label = "Toggle Hover Boots in Armory"
+options = ["Off", "LT / L2 / ZL", "RT / R2 / ZR", "LB / L1 / L", "RB / R1 / R", "A / Cross", "B / Circle", "X / Square", "Y / Triangle", "L3", "Plus / Menu", "Minus / View", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right"]
+default = 1
+help = "Controller button while Armory is open. A duplicate Boots button or the Armory hold button is ignored."
+
+[[settings]]
+id = "iron_boots_button"
+group = "Armory Boots"
+type = "choice"
+label = "Toggle Iron Boots in Armory"
+options = ["Off", "LT / L2 / ZL", "RT / R2 / ZR", "LB / L1 / L", "RB / R1 / R", "A / Cross", "B / Circle", "X / Square", "Y / Triangle", "L3", "Plus / Menu", "Minus / View", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right"]
+default = 2
+help = "Controller button while Armory is open. A duplicate Boots button or the Armory hold button is ignored."
+
+[[settings]]
+id = "masquerade_carousel"
+group = "Masquerade"
+type = "toggle"
+label = "Masquerade carousel"
+default = true
+help = "Show unlocked masks and the Lens of Truth. While open, Masquerade hides the original headgear icon on supported builds."
+
+[[settings]]
+id = "mask_hold_button"
+group = "Masquerade"
+type = "choice"
+label = "Masquerade hold button"
+options = ["Off", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right"]
+default = 1
+help = "Tap D-pad Up to toggle the assigned headgear. Hold the configured button, use LT and RT to browse, and release to assign on supported builds."
+
+[[settings]]
 id = "open_masquerade_carousel"
+group = "Masquerade"
 type = "keybind"
 label = "Open Masquerade carousel"
 default = {}
 help = "Optional shortcut for browsing headgear. Check Mods → Keybinds for conflicts."
+
+[[settings]]
+id = "infinite_magic"
+group = "Infinite Magic"
+type = "toggle"
+label = "Infinite Magic"
+default = false
+help = "Refill Link's acquired magic meter during gameplay using the game's own refill."

@@ -6,20 +6,45 @@ displays in one `.lsmod`. You can turn each display on or off in **Mods → Hyru
 | Project | In this release |
 | --- | --- |
 | [HUD of Time](https://github.com/pixel-sage-mods/hud-of-time) | Game clock with 12- and 24-hour formats, a sun or moon, and a background opacity slider. Starts on in 24-hour format. |
-| [Always-On Rupee Counter](https://github.com/pixel-sage-mods/always-on-rupee-counter) | Current rupees and optional wallet limit, using the game's own rupee icons. Includes a background opacity slider and optional wallet upgrade colors. On by default. |
+| [Always-On Rupee Counter](https://github.com/pixel-sage-mods/always-on-rupee-counter) | Current rupees and optional wallet limit, with a faceted gem for each wallet upgrade. Includes a background opacity slider and optional wallet upgrade colors. On by default. |
 | [Hyrule Armory](https://github.com/pixel-sage-mods/hyrule-armory) | Equipped gear, Slingshot or arrow, and selected spell under the D-pad, with a carousel for each category. The idle display starts on. |
 | [Hyrule Masquerade](https://github.com/pixel-sage-mods/hyrule-masquerade) | D-pad headgear carousel for shop masks and the Lens of Truth once obtained. |
 | [Hyrule Magic](https://github.com/pixel-sage-mods/hyrule-magic) | Infinite Magic with native refill. Starts off. |
 
+## Mod Settings
+
+Open **Insert → Mods → Hyrule HUD Suite**. **Shared Controls** enables the hold buttons for both carousels.
+Expand **HUD of Time**, **Rupee Counter**, **Armory**, **Armory Boots**, **Masquerade** or **Infinite Magic**
+to change that feature and its shortcuts. The Slingshot or bow shortcut lives under **Armory**.
+Change the Hover Boots and Iron Boots buttons under **Armory Boots**.
+
+Choose **Clock style** and **Rupee counter style** separately. **Fancy** (default) frames each icon in gold
+on a brushstroke. **Low-key** uses the same icons without frames on a slim, rounded strip.
+In the left HUD stack, the Low-key gem lines up under the sun or moon even at different display sizes.
+Choose **Small**, **Medium** or **Large** for each display. Both start at Medium.
+
+Use **Time format** to switch between 24-hour time and 12-hour time with AM or PM. Choose **Rupee display → Current Only**
+to hide the capacity. The count turns gold at capacity in both styles. Fancy also adds a glint to the frame.
+The rupee is green for the starting wallet, blue for the Adult’s Wallet and red for the Giant’s Wallet.
+Turning off wallet upgrade colors keeps it green.
+
+**Rupee Counter → 9,999-rupee Giant's Wallet** raises the capacity of an acquired Giant’s Wallet from 1,000
+to 9,999. It starts off for each save and works with the counter hidden. It leaves smaller wallets and the
+current balance alone. Spend down to 1,000 or less to unlock the switch again. If you switch it off and save
+while paused, the reset follows that save and finishes when play resumes. Before uninstalling, wait for
+the normal limit to return and save again.
+The game's collection screen still describes the original 1,000-rupee wallet. The live counter shows the active limit.
+
 The clock stacks above the wallet at the bottom left. Both panels hide in the pause menu and return in the same
 order. Reposition these two panels through **Mods → HUD layout**. Armory and Masquerade follow the game's D-pad
 icon positions when available, including when switching between 16:9 and 21:9.
+On builds with `ui.hud.underGameHud`, the game's location name fades in over the clock and wallet. The panels
+keep their positions on older builds, where they may cover the name.
 
-The suite moves the native Echo Gem indicator just to the right of Navi, leaving the space below the D-pad for
-Armory. Longshot applies the layout patch at startup, so the Gem stays there even with Armory off. If another mod
-changes the same player HUD layout, check the mod load order.
+The suite moves the Echo Gem beside Navi at startup. The Gem stays there with Armory off.
+If another mod changes the same HUD layout, check the mod load order.
 
-This development version targets Longshot Nightly **1725**. The Armory idle display needs `game.flags.text`. Boots
+The **0.8.12** HUD was tested on Longshot Nightly **1959** for Windows before the wallet reset fix. The Armory idle display needs `game.flags.text`. Boots
 controls require Longshot's boots assignment and wear APIs, and Infinite Magic requires the native refill API.
 
 On supported builds, Armory hides the original boots picture while it controls the assigned boots, even with its
@@ -31,7 +56,9 @@ The clock and wallet backgrounds start at 60% opacity. The sliders range from 0%
 
 ## Permissions
 
-Longshot asks for all eight required permissions together before the suite starts. The suite reads only the
+Longshot asks for all nine required permissions together before the suite starts. The optional Giant’s Wallet
+setting uses `state.write` to change capacity and `storage` for one private switch per save. That switch keeps
+track of the extension until the game confirms the normal limit. The suite reads only the
 HUD layout setting from the widescreen mod through `settings.read`. Accept the prompt to enable the
 suite. Longshot keeps those grants in the same profile until they are cleared, such as when a local package replacement
 changes the mod's contents.
@@ -58,7 +85,7 @@ An idle category with no selection shows one owned option in a dimmed card. Swor
 
 - **D-pad Up** toggles the assigned mask or Lens when tapped. Hold it for 200 ms to open the animated Masquerade
   carousel near the D-pad HUD. Use **LT / RT** to browse headgear and release Up to assign the selection and restore
-  the triggers. Nightly 1725 dims shop masks until borrowed. On builds that let you assign a mask without borrowing
+  the triggers. Older builds without mask assignment support dim shop masks until borrowed. On builds that let you assign a mask without borrowing
   it, the preview shows **Unlocked**. **In inventory** means you carry the mask. A build with Lens support in the
   accessory API can assign the Lens from Masquerade.
 - **Equip Slingshot or bow** defaults to **D-pad Down** and has its own keyboard or controller binding. A tap equips
@@ -103,7 +130,11 @@ Armory reads your inventory. Masquerade shows the masks unlocked by the Happy Ma
 
 ## Testing and packaging
 
-Run these commands from this directory using a build with Longshot's mod tools.
+The ultrawide tests use Longshot’s `widescreen` system mod. If your builder cannot find it, make a private
+copy of the builder and copy `game/mods/widescreen` from the matching Longshot source tree to
+`system_mods/widescreen` next to that executable. Keep the fixture outside the mod package.
+
+Run these commands from this directory with that builder on your PATH.
 
 ```text
 Longshot.exe mod check --types

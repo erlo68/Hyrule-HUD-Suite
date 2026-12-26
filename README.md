@@ -2,7 +2,7 @@
 
 Change gear, swap masks and check the time without opening the pause menu. Hyrule HUD Suite brings five of **PixelSage’s** mods to Longshot in one package. Turn each feature on or off independently.
 
-[Download the latest release](https://github.com/erlo68/Hyrule-HUD-Suite/releases/latest) · [PixelSage’s original repositories](https://github.com/pixel-sage-mods) · [Credits and licences](mod/NOTICE.md)
+[Published releases](https://github.com/erlo68/Hyrule-HUD-Suite/releases) · [PixelSage’s original repositories](https://github.com/pixel-sage-mods) · [Credits and licences](mod/NOTICE.md)
 
 ![Adult Link’s HUD while idle, with Masquerade open, and with Armory open showing Hover Boots on the left and Iron Boots on the right](docs/images/adult-carousels.png)
 
@@ -10,10 +10,10 @@ Change gear, swap masks and check the time without opening the pause menu. Hyrul
 
 ## Install
 
-**0.8.11 prerelease.** To equip the Lens of Truth and switch between unlocked masks without changing your loan, use a build containing [Longshot PR #4377](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/4377). Earlier builds show a hint for unsupported choices.
+**[Download Hyrule HUD Suite 0.8.12](https://github.com/erlo68/Hyrule-HUD-Suite/releases/download/v0.8.12/erlo68.hyrule-hud-suite_0.8.12.lsmod)** or find **Hyrule HUD Suite** in Longshot’s mod browser. Check the version shown in the browser if you want the new clock, wallet and grouped settings.
 
-1. Download the `.lsmod` from **Releases** and add it through the Longshot Launcher’s **Mods** page.
-2. Enable **Hyrule HUD Suite** and accept the permissions prompt. This revision adds `settings.read` for Longshot’s **HUD layout** setting.
+1. If you downloaded the file, choose **Mods → Add mods → Add a file** and select the intact `.lsmod`. You can also install from the browser.
+2. Enable **Hyrule HUD Suite** and accept the permissions prompt. The suite uses `settings.read` to follow Longshot’s **HUD layout** setting and `storage` to remember the wallet upgrade separately for each save.
 3. In the game, open **Insert → Mods → Hyrule HUD Suite** to customise the displays and controls.
 
 If you still have the earlier local build under `magicbean/hyrule-hud-suite`, disable it before enabling `erlo68/hyrule-hud-suite`.
@@ -23,14 +23,26 @@ If you still have the earlier local build under `magicbean/hyrule-hud-suite`, di
 | Module | What it does |
 | --- | --- |
 | **HUD of Time** | Shows the in-game time with a sun or moon. Choose 12- or 24-hour time. |
-| **Always-On Rupee Counter** | Shows your balance beside the game’s rupee icon. Add the wallet limit and change the icon colour with each wallet upgrade. |
+| **Always-On Rupee Counter** | Shows your balance beside a faceted gem. Add the wallet limit and change the gem colour with each wallet upgrade. The numbers turn gold when the wallet is full. |
 | **Hyrule Armory** | Shows gear below the D-pad and expands when you hold Down. Cycle swords, shields, tunics, arrows and fairy magic. Adult Link can toggle Hover Boots and Iron Boots directly. Child Link gets a Slingshot shortcut. |
 | **Hyrule Masquerade** | Browse masks as you unlock them at the Happy Mask Shop. The Lens of Truth joins the carousel once you obtain it. |
 | **Infinite Magic** | Keeps the magic meter full once you acquire it. Off by default. |
 
-The clock starts in 24-hour format above the rupee counter. Each background has its own opacity slider, set to 60% by default. Set it to 0% to keep only the icon and text. Move the panels in **Mods → HUD layout**. Their order stays the same after pausing.
+The clock starts in 24-hour format above the rupee counter. Choose **Clock style** and **Rupee counter style** independently. **Fancy** (default) adds gold frames and a brushstroke background. **Low-key** puts the unframed icons on a slim, rounded strip. For a minimal wallet, pair Low-key with **Rupee display → Current Only**.
 
-![The clock above the rupee counter, showing 10:44 and 242 of 500 rupees](docs/images/clock-and-wallet.png)
+Each display has its own size and background opacity. Both start at Medium and 60% opacity. Set opacity to 0% to keep only the icon and text. Move the panels in **Mods → HUD layout**. Their order stays the same after pausing.
+
+On builds with `ui.hud.underGameHud`, the game's location name fades in over both panels. Older builds, including Nightly 1959, place the panels above the name.
+
+![Low-key on the left and Fancy on the right, each showing the moon, time and a blue rupee with 346 of 500 rupees](docs/images/clock-and-wallet.png)
+
+### Giant’s Wallet
+
+Load your save and open **Rupee Counter → 9,999-rupee Giant's Wallet**. This optional setting raises the limit from 1,000 to 9,999 once you obtain the Giant’s Wallet. It starts off for each save and works even when the counter is hidden. You keep your current balance. The smaller wallets keep their normal limits.
+
+To switch back, spend down to 1,000 rupees or less and turn off the setting. The limit returns to 1,000 when play resumes, even if you saved while paused and reloaded. If you plan to remove the suite, wait for the limit to return to 1,000 and save again first.
+
+The pause menu's live rupee total shows the active limit. The item's original description still lists 1,000.
 
 ## Armory controls
 
@@ -77,23 +89,40 @@ You can rebind **Equip Slingshot or bow** separately. If the shortcut shares Dow
 
 **Tap D-pad Up** to toggle the assigned mask or Lens. **Hold Up** and press **LT / RT** to browse the masks unlocked by shop progress, masks you previously acquired, your current assignment and the owned Lens. **Release Up** to assign a highlighted item that Longshot supports. The triggers return to normal when the carousel closes.
 
-Dimmed cards can be browsed. On Nightly 1725, use the pause menu to assign the Lens and the Happy Mask Shop to change your loan. Releasing Up on a dimmed card shows a hint and keeps your current assignment. See [Masquerade support and reproduction steps](docs/masquerade-hooks.md).
+You can browse dimmed cards. Releasing Up on one shows a hint and keeps your current assignment. On older builds without the mask and Lens hooks, use the pause menu to assign the Lens and the Happy Mask Shop to change your loan. See [Masquerade support and reproduction steps](docs/masquerade-hooks.md).
 
 ## Mod Settings
 
-Open **Insert → Mods → Hyrule HUD Suite** to change the displays, opacity, equipment options and hold buttons. The idle HUD, hold controls and boot controls start enabled. **Mods → Keybinds** flags shared keys and chords. The suite ignores duplicate shortcuts. Release the shared key or chord before using the other binding on that row.
+Open **Insert → Mods → Hyrule HUD Suite** and expand the section you want. **Shared Controls** starts open. Its switch enables the hold buttons for both carousels. Each feature keeps its shortcuts alongside its settings.
+
+| Section | What you can change |
+| --- | --- |
+| **HUD of Time** | Clock visibility, time format, style, size, background opacity and toggle shortcut |
+| **Rupee Counter** | Balance and wallet limit, optional 9,999-rupee Giant’s Wallet, gem colours, style, size, background opacity and toggle shortcut |
+| **Armory** | Carousel, idle display, unequip slots, hold button, Slingshot or bow shortcut and browser shortcut |
+| **Armory Boots** | Boot controls and separate buttons for Hover Boots and Iron Boots |
+| **Masquerade** | Mask and Lens carousel, hold button and browser shortcut |
+| **Infinite Magic** | Automatic refill of an acquired magic meter |
+
+The idle HUD, hold controls and boot controls start enabled. **Mods → Keybinds** flags shared keys and chords. The suite ignores duplicate shortcuts. Release the shared key or chord before using the other binding on that row.
 
 If a shortcut includes a carousel’s D-pad hold, Longshot reports the controller button and a held keyboard key as the same action. The suite ignores both on that shortcut row, even after a controller remap. A keyboard tap only gets through if you press and release it between game frames. For reliable keyboard use, clear the controller field or choose a button outside the carousel holds. Clearing the controller field for **Equip Slingshot or bow** also removes the shared tap.
 
 Both carousels accept new inputs as soon as they start opening. If the right stick was already moving the camera, centre it before flicking it to switch gear.
 
-![Hyrule HUD Suite Mod Settings showing the module switches, time format, opacity sliders and carousel options](docs/images/mod-settings.png)
+![Hyrule HUD Suite 0.8.12 settings with all seven feature sections collapsed](docs/images/mod-settings.png)
+
+The screenshot predates the wallet reset fix. The current build requests nine permissions together, including `storage`.
 
 Open **Armory carousel** or **Masquerade carousel** in **Mods → Commands** for a preview. You can bind a separate shortcut for each preview. Use the hold controls during play to equip items.
 
 ## Compatibility
 
-This prerelease was tested on Nightly **1725** and a Windows build with [Longshot PR #4377](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/4377). On ultrawide screens, **HUD layout → Middle 16:9** keeps the clock, wallet and gear in the central area even with **Ultrawide menus → Extended**. The suite hides its HUD and releases its carousel controls in the Hall of Fallen Foes.
+**0.8.12 works with or without the HUD layering hook.** On builds with `ui.hud.underGameHud`, area names appear in front of the clock and rupee counter. On other builds the displays use the usual HUD layer and can briefly cover an area name. You can install the suite now without waiting for the hook.
+
+On ultrawide screens, **HUD layout → Middle 16:9** keeps the clock, wallet and gear in the central area even with **Ultrawide menus → Extended**. The suite hides its HUD and releases its carousel controls in the Hall of Fallen Foes.
+
+The release passed all 69 mod tests with the **Windows Nightly 1959** tools and a separate Longshot build with the hook. In-game checks covered both draw orders, ultrawide placement and restoring the wallet limit after a paused save and restart. [Longshot’s accessory support](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/4377) lets Masquerade assign the Lens of Truth and switch between unlocked masks without changing your loan.
 
 Armory hides the original boots icon while it controls the assigned boots, even with its idle display off. Masquerade hides the mask or Lens icon only while open. Disabling either feature restores the corresponding icon without changing Link’s equipment.
 
@@ -107,7 +136,7 @@ This Longshot port is GPL-3.0-or-later. The [full credits](mod/NOTICE.md), [port
 
 ## Develop
 
-The mod lives in [`mod/`](mod/). With the Longshot builder on your PATH, run these commands from the repository root.
+The mod lives in [`mod/`](mod/). [Set up the widescreen test fixture](mod/README.md#testing-and-packaging), put the Longshot builder on your PATH and run these commands from the repository root.
 
 ```text
 cd mod
