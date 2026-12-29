@@ -1,5 +1,7 @@
 # Hyrule HUD Suite
 
+**Requires Longshot 4.3.0+ for all controls and Launcher 2.0.0+ for manual installation or 2.2.0+ for the catalog.**
+
 Change gear, swap masks and check the time without opening the pause menu. Hyrule HUD Suite brings five of **PixelSage’s** mods to Longshot in one package. Turn each feature on or off independently.
 
 [Published releases](https://github.com/erlo68/Hyrule-HUD-Suite/releases) · [PixelSage’s original repositories](https://github.com/pixel-sage-mods) · [Credits and licences](mod/NOTICE.md)
@@ -10,7 +12,7 @@ Change gear, swap masks and check the time without opening the pause menu. Hyrul
 
 ## Install
 
-**[Download Hyrule HUD Suite 0.8.12](https://github.com/erlo68/Hyrule-HUD-Suite/releases/download/v0.8.12/erlo68.hyrule-hud-suite_0.8.12.lsmod)** or find **Hyrule HUD Suite** in Longshot’s mod browser. Check the version shown in the browser if you want the new clock, wallet and grouped settings.
+**[Download Hyrule HUD Suite 0.8.13](https://github.com/erlo68/Hyrule-HUD-Suite/releases/download/v0.8.13/erlo68.hyrule-hud-suite_0.8.13.lsmod)** or find **Hyrule HUD Suite** in Longshot’s mod browser.
 
 1. If you downloaded the file, choose **Mods → Add mods → Add a file** and select the intact `.lsmod`. You can also install from the browser.
 2. Enable **Hyrule HUD Suite** and accept the permissions prompt. The suite uses `settings.read` to follow Longshot’s **HUD layout** setting and `storage` to remember the wallet upgrade separately for each save.
@@ -118,11 +120,11 @@ Open **Armory carousel** or **Masquerade carousel** in **Mods → Commands** for
 
 ## Compatibility
 
-**0.8.12 works with or without the HUD layering hook.** On builds with `ui.hud.underGameHud`, area names appear in front of the clock and rupee counter. On other builds the displays use the usual HUD layer and can briefly cover an area name. You can install the suite now without waiting for the hook.
+On builds with `ui.hud.underGameHud`, area names appear in front of the clock and rupee counter. On other builds the displays use the usual HUD layer and can briefly cover an area name.
 
 On ultrawide screens, **HUD layout → Middle 16:9** keeps the clock, wallet and gear in the central area even with **Ultrawide menus → Extended**. The suite hides its HUD and releases its carousel controls in the Hall of Fallen Foes.
 
-The release passed all 69 mod tests with the **Windows Nightly 1959** tools and a separate Longshot build with the hook. In-game checks covered both draw orders, ultrawide placement and restoring the wallet limit after a paused save and restart. [Longshot’s accessory support](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/4377) lets Masquerade assign the Lens of Truth and switch between unlocked masks without changing your loan.
+[Longshot’s accessory support](https://git.magicbean.dev/MagicBeanDev/Longshot/pulls/4377) lets Masquerade assign the Lens of Truth and switch between unlocked masks without changing your loan.
 
 Armory hides the original boots icon while it controls the assigned boots, even with its idle display off. Masquerade hides the mask or Lens icon only while open. Disabling either feature restores the corresponding icon without changing Link’s equipment.
 

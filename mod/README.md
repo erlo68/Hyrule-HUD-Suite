@@ -1,5 +1,7 @@
 # Hyrule HUD Suite
 
+**Requires Longshot 4.3.0+ for all controls and Launcher 2.0.0+ for manual installation or 2.2.0+ for the catalog.**
+
 A Longshot API port based on **PixelSage's Hyrule HUD mods**. It starts with the HUD of Time port and puts the supported
 displays in one `.lsmod`. You can turn each display on or off in **Mods → Hyrule HUD Suite**.
 
@@ -44,7 +46,7 @@ keep their positions on older builds, where they may cover the name.
 The suite moves the Echo Gem beside Navi at startup. The Gem stays there with Armory off.
 If another mod changes the same HUD layout, check the mod load order.
 
-The **0.8.12** HUD was tested on Longshot Nightly **1959** for Windows before the wallet reset fix. The Armory idle display needs `game.flags.text`. Boots
+The Armory idle display needs `game.flags.text`. Boots
 controls require Longshot's boots assignment and wear APIs, and Infinite Magic requires the native refill API.
 
 On supported builds, Armory hides the original boots picture while it controls the assigned boots, even with its
