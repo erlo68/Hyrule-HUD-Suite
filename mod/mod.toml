@@ -2,7 +2,7 @@
 id = "erlo68/hyrule-hud-suite"
 name = "Hyrule HUD Suite"
 author = "PixelSage (original author)"
-version = "0.8.13"
+version = "0.8.14"
 license = "GPL-3.0-or-later"
 description = "Requires Longshot 4.3.0+ for all controls and Launcher 2.0.0+ (2.2.0+ for the catalog). Customize the clock, rupee counter and gear display. Hold D-pad Down to switch gear or D-pad Up to browse masks and the Lens of Truth."
 longDescription = "DESCRIPTION.md"
@@ -16,6 +16,7 @@ reads = ["system/widescreen:hud_layout"]
 requires = ["game.state", "game.state.timeOfDay", "player.state", "player.state.rupees"]
 
 [game]
+ids = ["oot"]
 builds = ["*"]
 
 [[saveFlags]]

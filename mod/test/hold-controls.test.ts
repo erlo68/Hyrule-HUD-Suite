@@ -2,7 +2,7 @@ import * as items from "longshot/items";
 import type { FakeGame, Tests, UiTreeNode } from "longshot/testing";
 import { snapshotCarousel } from "../src/carousels.tsx";
 import { bootButtonLabel } from "../src/boots-controls.ts";
-import { dpadOverride, legacyShortcutPosition, supportsDpadHud } from "../src/dpad-hud.ts";
+import { dpadOverride, legacyShortcutPosition, resumeAnchor, supportsDpadHud } from "../src/dpad-hud.ts";
 import { setMaskShopStage, supportsUnlockedHeadgear } from "./mask-shop-fixture.ts";
 
 function start(game: FakeGame, age: "child" | "adult" = "adult") {
@@ -16,11 +16,11 @@ function equipment(game: FakeGame, slot: string, value: string) {
   Reflect.apply(game.setFlag, game, [`PlayerStatus.${slot}`, value, { kind: "text" }]);
 }
 
-function armoryStrips(game: FakeGame): UiTreeNode[] {
+function armoryStrips(game: FakeGame, count = 5): UiTreeNode[] {
   const nodes = game.ui.nodes("hud");
   const root = nodes.find(
     (node) =>
-      node.parent === 0 && nodes.filter((child) => child.parent === node.id && child.kind === "Box").length === 5,
+      node.parent === 0 && nodes.filter((child) => child.parent === node.id && child.kind === "Box").length === count,
   );
   return root ? nodes.filter((node) => node.parent === root.id && node.kind === "Box") : [];
 }
@@ -50,6 +50,180 @@ async function beforeOpening(game: FakeGame, button: "dpadUp" | "dpadDown") {
 }
 
 export default {
+  "Armory bridges the missing D-pad anchor only while the menu closes": async (game, assert) => {
+    const position = resumeAnchor();
+    const previous = { x: 144, y: 358 };
+    const moved = { x: 444, y: 367 };
+    position.resume();
+    assert.equal(position.read(null), null, "an unassigned slot still uses the normal fallback");
+    assert.deepEqual(position.read(previous), previous);
+    await game.frames(20);
+    position.resume();
+    await game.frames(12);
+    assert.deepEqual(position.read(null), previous);
+    assert.deepEqual(position.read(moved), moved, "a live layout change wins immediately");
+    assert.equal(position.read(null), null, "a later missing anchor is not a pause");
+    position.read(previous);
+    position.resume();
+    await game.frames(20);
+    assert.equal(position.read(null), null, "a missing icon cannot keep a stale position indefinitely");
+  },
+
+  "Armory resumes at its settled idle size on the first frame, including both boots": async (game, assert) => {
+    start(game).grant("state.write").setSetting("hyrule_armory", true).setSetting("boots_carousel", true);
+    game.setHeld("Armor_Adult_HeavyBoot", 1).setHeld("Armor_Adult_HoverBoot", 1);
+    equipment(game, "EquipArmor", "Armor_Adult_Normal");
+    const sizes = () => armoryStrips(game, 7).map((slot) => game.ui.look(slot).scale);
+    await game.frames(16);
+    const idle = sizes();
+    assert.deepEqual(idle, Array(7).fill(0.5));
+
+    for (const expanded of [false, true]) {
+      if (expanded) {
+        await beforeOpening(game, "dpadDown");
+        await game.frames(4, { dt: 0.03 });
+        const opening = sizes();
+        assert.equal(opening.length, 7);
+        assert.ok(opening.every((scale) => scale > 0.5 && scale < 1));
+        await game.frames(12);
+        assert.deepEqual(sizes(), Array(7).fill(1));
+      }
+      game.setGamePaused(true);
+      await game.frames(1);
+      assert.deepEqual(sizes(), []);
+      game.input.setPad({ buttons: { dpadDown: false } });
+      game.setState({ mode: "paused" });
+      await game.frames(12);
+      if (game.hasFeature("ui.hud.underGameHud")) {
+        assert.deepEqual(sizes(), idle, "idle slots are already staged under the pause menu");
+        assert.ok(!game.ui.nodes("hud").some((node) => node.kind === "ButtonPrompt"));
+        game.ui.image("item:Armor_Adult_HeavyBoot");
+        game.ui.image("item:Armor_Adult_HoverBoot");
+      }
+      game.setGamePaused(false);
+      await game.frames(1);
+      game.setState({ mode: "play" });
+      for (let frame = 1; frame <= 12; frame++) {
+        await game.frames(1);
+        assert.deepEqual(sizes(), idle, `idle size on resume frame ${frame}`);
+      }
+    }
+    assert.equal(game.faults.length, 0);
+  },
+
+  "equipment picked in the pause menu is already in the idle HUD before unpausing": async (game, assert) => {
+    if (!game.hasFeature("ui.hud.underGameHud")) return;
+    start(game).grant("state.write").setSetting("hyrule_armory", true);
+    equipment(game, "EquipArmor", "Armor_Adult_Normal");
+    equipment(game, "EquipShield", "Weapon_Shield_Mirror");
+    equipment(game, "EquipWeapon", "Weapon_Sword_Biggoron");
+    await game.frames(6);
+    game.setGamePaused(true);
+    await game.frames(4);
+    game.setState({ mode: "paused" }).setPlayer(null);
+    await game.frames(4);
+    equipment(game, "EquipArmor", "Armor_Adult_Zora");
+    equipment(game, "EquipShield", "Weapon_Shield_Hylian");
+    equipment(game, "EquipWeapon", "Weapon_Sword_Master");
+    const updated = () => {
+      for (const actor of ["Armor_Adult_Zora", "Weapon_Shield_Hylian", "Weapon_Sword_Master"]) {
+        assert.equal(game.ui.image(`item:${actor}`).src, `item:${actor}`);
+      }
+      assert.throws(() => game.ui.image("item:Armor_Adult_Normal"));
+    };
+    await game.frames(4);
+    updated();
+    game.setGamePaused(false).setState({ mode: "play" });
+    await game.frames(1);
+    updated();
+    assert.equal(game.faults.length, 0);
+  },
+
+  "staged adult gear does not follow a change of age through a menu": async (game, assert) => {
+    start(game).grant("state.write").setSetting("hyrule_armory", true).setSetting("boots_carousel", true);
+    game.setHeld("Armor_Adult_HeavyBoot", 1);
+    equipment(game, "EquipArmor", "Armor_Adult_Zora");
+    await game.frames(5);
+    game.ui.image("item:Armor_Adult_Zora");
+    game.ui.image("item:Armor_Adult_HeavyBoot");
+    game.setGamePaused(true);
+    await game.frames(5);
+    game.setState({ mode: "paused", age: "child" });
+    await game.frames(2);
+    assert.equal(game.ui.nodes("hud").length, 0);
+    game.setGamePaused(false).setState({ mode: "play" });
+    await game.frames(2);
+    assert.throws(() => game.ui.image("item:Armor_Adult_Zora"));
+    assert.throws(() => game.ui.image("item:Armor_Adult_HeavyBoot"));
+    assert.equal(game.faults.length, 0);
+  },
+
+  "Armory still grows when deliberately opened from hidden idle": async (game, assert) => {
+    start(game).grant("state.write").setSetting("hyrule_armory", false);
+    equipment(game, "EquipArmor", "Armor_Adult_Normal");
+    await game.frames(2);
+    await beforeOpening(game, "dpadDown");
+    // The filter accepts the hold, then the next update draws its first frame.
+    await game.frames(2, { dt: 0.03 });
+    const [slot] = armoryStrips(game);
+    if (!slot) throw new Error("Armory did not open");
+    assert.equal(game.ui.look(slot).scale, 0.5);
+    await game.frames(3);
+    const opening = game.ui.look(slot).scale;
+    assert.ok(opening > 0.5 && opening < 1);
+    await game.frames(10);
+    assert.equal(game.ui.look(slot).scale, 1);
+    assert.equal(game.faults.length, 0);
+  },
+
+  "the pause event cancels a held mask without assigning it on release": async (game, assert) => {
+    start(game, "child").grant("state.write").setSetting("hyrule_armory", false);
+    setMaskShopStage(game, "Step03_Hint");
+    const keaton = "Armor_Child_Mask_Keaton";
+    const skull = "Armor_Child_Mask_Skull";
+    game.setHeld(keaton, 1).setHeld(skull, 1);
+    equipment(game, "EquipHeadArmor", skull);
+    await game.frames(2);
+    await beforeOpening(game, "dpadUp");
+    game.input.setPad({ buttons: { zl: true } });
+    await game.frames(3, { dt: 0.03 });
+    assert.ok(
+      game.ui.nodes("hud").some((node) => node.kind === "Icon"),
+      "mask strip is open",
+    );
+
+    game.setGamePaused(true);
+    await game.frames(1);
+    assert.ok(!game.ui.nodes("hud").some((node) => node.kind === "Icon"), "mask strip closes on pause");
+    await game.frames(1);
+    assert.equal(game.input.gameReads.buttons.zl, true);
+    game.input.setPad({ buttons: { dpadUp: false, zl: false } });
+    await game.frames(2);
+    game.setGamePaused(false);
+    await game.frames(2);
+    assert.equal(game.flag("PlayerStatus.EquipHeadArmor"), skull);
+    assert.equal(game.faults.length, 0);
+  },
+
+  "the pause event cancels Armory and returns the right stick to the menu": async (game, assert) => {
+    start(game).grant("state.write").setSetting("hyrule_armory", false);
+    equipment(game, "EquipWeapon", "Weapon_Sword_Master");
+    await game.frames(2);
+    await beforeOpening(game, "dpadDown");
+    await game.frames(3, { dt: 0.03 });
+    assert.equal(armoryStrips(game).length, 5, "Armory is open");
+    game.setGamePaused(true);
+    await game.frames(1);
+    assert.equal(armoryStrips(game).length, 0);
+    game.input.setPad({ right: { x: 1 } });
+    await game.frames(2);
+    assert.equal(game.input.gameReads.right.x, 1);
+    game.setGamePaused(false);
+    await game.frames(15);
+    assert.equal(armoryStrips(game).length, 0, "holding through pause does not start another gesture");
+    assert.equal(game.faults.length, 0);
+  },
+
   "Masquerade accepts a new trigger on its opening frame and ignores a pre-held one": async (game, assert) => {
     start(game, "child").grant("state.write");
     setMaskShopStage(game, "Step03_Hint");

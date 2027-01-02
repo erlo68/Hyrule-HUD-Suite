@@ -9,7 +9,7 @@ import type { BootBinding } from "./boots-controls.ts";
 import { CAROUSELS, CAROUSEL_KINDS, openCarousel } from "./carousels.tsx";
 import { readArmoryBoots, readEquipment } from "./equipment.ts";
 import { armoryTapButton, padShortcutConflictsWithHold } from "./hold-controls.tsx";
-import { inHall } from "./hud-layout.ts";
+import { hudInPlay } from "./hud-layout.ts";
 
 const SHORTCUTS = [
   ["clock_shortcut", "hud_of_time"],
@@ -48,8 +48,7 @@ export function startShortcuts(equipmentAvailable: boolean, armory: ReturnType<t
   const available: Binding[] = displays.map(([key, target]) => ({
     key,
     run: () => {
-      const game = state();
-      if (game.mode === "play" && !inHall(game.map)) settings.set(target, !settings.get(target));
+      if (hudInPlay(state())) settings.set(target, !settings.get(target));
     },
   }));
   for (const kind of CAROUSEL_KINDS) {

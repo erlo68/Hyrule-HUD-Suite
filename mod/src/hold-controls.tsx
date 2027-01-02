@@ -26,7 +26,7 @@ import { armoryBoots, LEGACY_HUD_MARGIN, maskStrip } from "./dpad-hud.ts";
 import { readArmoryBoots, readEquipment, supportsBootsControls, toggleBoots } from "./equipment.ts";
 import type { Boots } from "./equipment.ts";
 import { GearCarousel } from "./GearCarousel.tsx";
-import { inHall } from "./hud-layout.ts";
+import { hudInPlay, inHall } from "./hud-layout.ts";
 
 const DIRECTIONS = [null, "dpadUp", "dpadDown", "dpadLeft", "dpadRight"] as const;
 const HOLD_SETTINGS = [
@@ -168,8 +168,11 @@ export function startHoldControls(
       if (permissions.has("input.write")) setArmoryWheelHidden(hide);
       wheelHidden = hide;
     }
+    // The native shortcut returns before the first gameplay update. Preserve
+    // the existing override through the menu without taking any menu input.
+    if (armoryControlsBoots && ownsInput && armory.underMenu) return;
     // Keep the game indicator when the assigned pair can only be toggled by the game.
-    const active = armoryControlsBoots && ownsInput && game.mode === "play" && !game.loading && game.age === "adult";
+    const active = armoryControlsBoots && ownsInput && hudInPlay(game) && game.age === "adult";
     const assigned = active && bootBindings.length === 1 ? readEquipment("EquipBoot") : null;
     armoryBoots.setHidden(active && (!assigned || bootBindings.some(({ actor }) => actor === assigned)));
   }
@@ -183,9 +186,7 @@ export function startHoldControls(
     const current = finished ?? session;
     if (
       !current?.active ||
-      inHall(game.map) ||
-      game.mode !== "play" ||
-      game.loading ||
+      !hudInPlay(game) ||
       current.map !== game.map ||
       current.age !== game.age ||
       carouselWindowActive()
@@ -300,10 +301,8 @@ export function startHoldControls(
     const game = state();
     if (
       !draft.connected ||
-      game.mode !== "play" ||
-      game.loading ||
+      !hudInPlay(game) ||
       game.map === null ||
-      inHall(game.map) ||
       carouselWindowActive() ||
       claimant("input.pad") !== null
     ) {
@@ -495,4 +494,9 @@ export function startHoldControls(
       sync();
   });
   sync();
+  return () => {
+    session = null;
+    completed = null;
+    clearPanel();
+  };
 }

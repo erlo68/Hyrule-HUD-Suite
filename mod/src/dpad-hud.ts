@@ -1,6 +1,7 @@
 import { NotAvailableError } from "longshot";
 import type { Handle } from "longshot";
 import permissions from "longshot/permissions";
+import { now } from "longshot/time";
 import * as ui from "longshot/ui";
 import type { DpadHudElement } from "longshot/ui";
 import { readHudInset } from "./hud-layout.ts";
@@ -13,9 +14,28 @@ export const supportsDpadHud = typeof ui.dpadIconAnchor === "function" && typeof
 const STOCK_D_PAD_X = 144;
 export const LEGACY_HUD_MARGIN = 14;
 
+// Longshot can report no shortcut centre for 200 ms after the last menu draw.
+// Retain the last position only on resume, until a fresh anchor or the timeout.
+export function resumeAnchor() {
+  let last: ReturnType<typeof ui.dpadIconAnchor> = null;
+  let until = -1;
+  return {
+    resume() {
+      until = now() + 250;
+    },
+    read(point: ReturnType<typeof ui.dpadIconAnchor>) {
+      if (!point && last && until >= 0 && now() < until) return last;
+      until = -1;
+      last = point;
+      return point;
+    },
+  };
+}
+
 export function dpadOverride(direction: DpadHudElement) {
   let handle: Handle | undefined;
   let available = supportsDpadHud;
+  const position = resumeAnchor();
 
   function setHidden(hide: boolean) {
     if (!hide || !permissions.has("ui.hud")) {
@@ -38,7 +58,8 @@ export function dpadOverride(direction: DpadHudElement) {
     get hidden() {
       return handle !== undefined;
     },
-    anchor: () => (handle && permissions.has("ui.hud") ? ui.dpadIconAnchor(direction) : null),
+    resume: position.resume,
+    anchor: () => position.read(handle && permissions.has("ui.hud") ? ui.dpadIconAnchor(direction) : null),
   };
 }
 

@@ -12,7 +12,7 @@ Change gear, swap masks and check the time without opening the pause menu. Hyrul
 
 ## Install
 
-**[Download Hyrule HUD Suite 0.8.13](https://github.com/erlo68/Hyrule-HUD-Suite/releases/download/v0.8.13/erlo68.hyrule-hud-suite_0.8.13.lsmod)** or find **Hyrule HUD Suite** in Longshot’s mod browser.
+**[Download Hyrule HUD Suite 0.8.14](https://github.com/erlo68/Hyrule-HUD-Suite/releases/download/v0.8.14/erlo68.hyrule-hud-suite_0.8.14.lsmod)** or find **Hyrule HUD Suite** in Longshot’s mod browser. The browser lists the latest version approved for the catalog.
 
 1. If you downloaded the file, choose **Mods → Add mods → Add a file** and select the intact `.lsmod`. You can also install from the browser.
 2. Enable **Hyrule HUD Suite** and accept the permissions prompt. The suite uses `settings.read` to follow Longshot’s **HUD layout** setting and `storage` to remember the wallet upgrade separately for each save.
@@ -120,7 +120,7 @@ Open **Armory carousel** or **Masquerade carousel** in **Mods → Commands** for
 
 ## Compatibility
 
-On builds with `ui.hud.underGameHud`, area names appear in front of the clock and rupee counter. On other builds the displays use the usual HUD layer and can briefly cover an area name.
+Opening the pause menu or map closes either carousel and releases its controls. On builds with HUD layering and pause support, the clock, rupee counter and idle Armory stay behind the menu. They return at their usual size alongside the hearts, including any gear you changed while paused. Older builds hide the suite while paused.
 
 On ultrawide screens, **HUD layout → Middle 16:9** keeps the clock, wallet and gear in the central area even with **Ultrawide menus → Extended**. The suite hides its HUD and releases its carousel controls in the Hall of Fallen Foes.
 

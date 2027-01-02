@@ -1,18 +1,14 @@
 // Based on Always-On Rupee Counter by PixelSage.
-import { state } from "longshot/player";
-import { useGame, useSetting } from "longshot/ui";
+import { useSetting } from "longshot/ui";
 
 import { HudPlate } from "./HudPlate.tsx";
 
-export function WalletPlate() {
-  const count = useGame(() => state()?.rupees ?? null);
-  const max = useGame(() => state()?.maxRupees ?? null);
+export function WalletPlate({ count, max }: { count: number; max: number | null }) {
   const [format] = useSetting("rupee_format");
   const [walletColors] = useSetting("wallet_colors");
   const [style] = useSetting("rupee_style");
   const [size] = useSetting("rupee_size");
   const [opacity] = useSetting("rupee_background_opacity");
-  if (count === null) return null;
 
   const capacity = max !== null && max > 0 ? max : null;
   const tier = walletColors ? (capacity ?? 0) : 0;

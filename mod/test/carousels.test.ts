@@ -20,6 +20,22 @@ async function press(game: FakeGame, label: string) {
 }
 
 export default {
+  "the pause event dismisses a shortcut carousel before the mode changes": async (game, assert) => {
+    game.grant("input.read", "ui.window", "items.read").enterMap("test-field");
+    bind(game, "open_masquerade_carousel", "F8");
+    await game.frames(2);
+    game.input.tapKey("F8");
+    await game.frames(3);
+    assert.ok(game.ui.window(MASQUERADE)?.focused);
+    game.setGamePaused(true);
+    await game.frames(1);
+    assert.ok(!game.ui.window(MASQUERADE)?.focused);
+    game.input.tapKey("F8");
+    await game.frames(3);
+    assert.ok(!game.ui.window(MASQUERADE)?.focused);
+    assert.equal(game.faults.length, 0);
+  },
+
   "an assignable mask can be unlocked without being in the pouch": (_game, assert) => {
     const unlocked = { equipped: false, carried: false, eligible: true };
     assert.equal(maskStatus(unlocked), "Unlocked");

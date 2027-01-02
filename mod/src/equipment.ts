@@ -85,9 +85,9 @@ export function eligibleAge(actor: string, slot: EquipSlot, age: "child" | "adul
   return age === "adult";
 }
 
-export function readEquipment(slot: EquipSlot): string | null {
+export function readEquipment(slot: EquipSlot, inMenu = false): string | null {
   const game = state();
-  if (game.mode !== "play" || game.loading) return null;
+  if ((game.mode !== "play" && !(inMenu && game.mode === "paused")) || game.loading) return null;
   // The flags can still contain the adult tunic or boots after changing to Child Link.
   if ((slot === "EquipArmor" || slot === "EquipBoot") && game.age === "child") return "";
   try {
@@ -112,10 +112,12 @@ export function supportsBootsControls() {
   );
 }
 
-export function readArmoryBoots() {
+type BootStatus = { actor: Boots; worn: boolean };
+
+export function readArmoryBoots(menuBoots?: readonly BootStatus[]): readonly BootStatus[] {
   const game = state();
   if (
-    game.mode !== "play" ||
+    (game.mode !== "play" && !(menuBoots && game.mode === "paused")) ||
     game.loading ||
     game.age !== "adult" ||
     !supportsBootsControls() ||
@@ -124,12 +126,14 @@ export function readArmoryBoots() {
   )
     return [];
 
-  const assigned = readEquipment("EquipBoot");
+  const assigned = readEquipment("EquipBoot", !!menuBoots);
   const worn = items.equipmentWorn("boots");
-  if (assigned === null || worn === null) return [];
-  return [HOVER_BOOTS, IRON_BOOTS]
-    .filter((actor) => (items.held(actor) ?? 0) > 0)
-    .map((actor) => ({ actor, worn: worn && assigned === actor }));
+  if (assigned === null || worn === null) return menuBoots ?? [];
+  // The equipment screen can change the assignment while the inventory is unavailable.
+  const owned = menuBoots
+    ? menuBoots.map(({ actor }) => actor)
+    : ([HOVER_BOOTS, IRON_BOOTS] as const).filter((actor) => (items.held(actor) ?? 0) > 0);
+  return owned.map((actor) => ({ actor, worn: worn && assigned === actor }));
 }
 
 export function toggleBoots(actor: Boots) {

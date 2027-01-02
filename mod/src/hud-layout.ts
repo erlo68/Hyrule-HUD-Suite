@@ -1,3 +1,6 @@
+import { has } from "longshot";
+import type { GameState } from "longshot";
+import { paused } from "longshot/game";
 import permissions from "longshot/permissions";
 import settings, { readChanged } from "longshot/settings";
 import * as ui from "longshot/ui";
@@ -35,6 +38,24 @@ const HALL_MAPS = new Set([
 
 export function inHall(map: string | null) {
   return map !== null && HALL_MAPS.has(map);
+}
+
+// Link's last update can keep mode at "play" for 250 ms after the pause menu takes over.
+// The pause event arrives after update, so clear the current frame as well as gating later ones.
+let pausedNow = false;
+
+export type HudPhase = "play" | "capture" | "menu" | "hidden";
+
+export function watchHudPause(onChange: (paused: boolean, nativeMenu: boolean) => void) {
+  if (!has("game.paused")) return;
+  paused.on(({ paused, game, mod }) => {
+    pausedNow = paused;
+    onChange(paused, game && !mod);
+  });
+}
+
+export function hudInPlay(game: GameState) {
+  return !pausedNow && game.mode === "play" && !game.loading && !inHall(game.map);
 }
 
 const HUD_LAYOUT = "system/widescreen:hud_layout";

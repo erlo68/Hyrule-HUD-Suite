@@ -35,19 +35,22 @@ function loadEquipment(game: FakeGame) {
 }
 
 export default {
-  "only the status panels request the native HUD underlay when supported": async (game, assert) => {
+  "Armory and both status panels use the native HUD underlay when supported": async (game, assert) => {
     game.enterMap("test-field", { age: "adult", timeOfDay: 9.5 }).setPlayer({ rupees: 83, maxRupees: 200 });
     loadEquipment(game);
     await game.frames(3);
     const below = () => game.ui.tree().filter((root) => "underGameHud" in root && root.underGameHud === true);
     const expected = game.hasFeature("ui.hud.underGameHud") ? 1 : 0;
     fieldPlates(game, assert, "09:30");
-    assert.equal(below().length, 2 * expected);
+    assert.equal(below().length, 3 * expected);
     game.setSetting("hud_of_time", false);
     await game.frames(3);
-    assert.equal(below().length, expected);
+    assert.equal(below().length, 2 * expected);
     game.setSetting("rupee_counter", false);
     await game.frames(3);
+    assert.equal(below().length, expected);
+    game.setSetting("hyrule_armory", false);
+    await game.frames(2);
     assert.equal(below().length, 0);
     assert.equal(game.faults.length, 0);
   },
@@ -200,6 +203,166 @@ export default {
     assert.equal(wallet.x, 28);
     assert.ok(clock.y + clock.height < wallet.y);
     assert.equal(wallet.y + wallet.height, 1080 - 28);
+  },
+
+  "pause clears the capture then stages the complete idle HUD below the menu before play returns": async (
+    game,
+    assert,
+  ) => {
+    game.enterMap("test-field", { age: "adult", timeOfDay: 9.5 }).setPlayer({ rupees: 83, maxRupees: 200 });
+    loadEquipment(game);
+    await game.frames(2);
+    const positions = fieldPlates(game, assert, "09:30");
+    const hasGear = () => game.ui.nodes("hud").some((node) => node.kind === "Icon");
+    assert.ok(hasGear());
+
+    // The pause manager changes first. Link's last update can still count as play for 250 ms.
+    game.setGamePaused(true);
+    await game.frames(1);
+    expectNoPlates(game, assert, "first pause frame");
+    assert.equal(hasGear(), false);
+    game.setSetting("rupee_counter", false).setSetting("rupee_counter", true);
+    await game.frames(12);
+    const staged = () => {
+      if (game.hasFeature("ui.hud.underGameHud")) {
+        assert.deepEqual(fieldPlates(game, assert, "09:30"), positions);
+        assert.ok(hasGear());
+        const roots = game.ui.tree().filter((root) => root.surface === "hud");
+        assert.equal(roots.length, 3);
+        assert.ok(roots.every((root) => root.underGameHud === true));
+      } else {
+        expectNoPlates(game, assert, "legacy overlay");
+        assert.equal(hasGear(), false);
+      }
+    };
+    staged();
+
+    game.setState({ mode: "paused", timeOfDay: null }).setPlayer(null);
+    await game.frames(12);
+    staged();
+    game.setGamePaused(false);
+    await game.frames(1);
+    staged();
+    game.setState({ mode: "play", timeOfDay: 9.5 }).setPlayer({ rupees: 83, maxRupees: 200 });
+    await game.frames(2);
+    assert.deepEqual(fieldPlates(game, assert, "09:30"), positions);
+    assert.ok(hasGear());
+    assert.equal(game.faults.length, 0);
+  },
+
+  "pause with an immediate player snapshot loss keeps the last field view and resumes live reads": async (
+    game,
+    assert,
+  ) => {
+    if (!game.hasFeature("ui.hud.underGameHud")) return;
+    game.enterMap("test-field", { age: "adult", timeOfDay: 9.5 }).setPlayer({ rupees: 83, maxRupees: 200 });
+    loadEquipment(game);
+    await game.frames(2);
+    const positions = fieldPlates(game, assert, "09:30");
+    game.setGamePaused(true).setState({ mode: "paused", timeOfDay: null }).setPlayer(null);
+    await game.frames(6);
+    assert.deepEqual(fieldPlates(game, assert, "09:30"), positions);
+    assert.ok(game.ui.nodes("hud").some((node) => node.kind === "Icon"));
+    game.setGamePaused(false).setState({ mode: "play", timeOfDay: 21 }).setPlayer({ rupees: 97, maxRupees: 500 });
+    await game.frames(2);
+    assert.equal(plate(game, "clock").label, "21:00");
+    assert.equal(plate(game, "wallet").label, "97 / 500");
+    assert.equal(game.faults.length, 0);
+  },
+
+  "no paused HUD leaks onto a different map or returns during a load": async (game, assert) => {
+    game.enterMap("test-field", { age: "adult", timeOfDay: 9.5 }).setPlayer({ rupees: 83, maxRupees: 200 });
+    loadEquipment(game);
+    await game.frames(2);
+    game.setGamePaused(true);
+    await game.frames(5);
+    game.setState({ mode: "paused", map: "EnemyMuseum" });
+    await game.frames(2);
+    assert.equal(game.ui.nodes("hud").length, 0);
+    game.setState({ mode: "loading", loading: true, map: "test-field" });
+    await game.frames(2);
+    assert.equal(game.ui.nodes("hud").length, 0);
+    game.setState({ mode: "paused", loading: false });
+    await game.frames(2);
+    assert.equal(game.ui.nodes("hud").length, 0);
+    assert.equal(game.faults.length, 0);
+  },
+
+  "a runtime without the HUD underlay never paints over the pause menu": async (game, assert) => {
+    game.removeFeature("ui.hud.underGameHud");
+    game.enterMap("test-field", { age: "adult", timeOfDay: 9.5 }).setPlayer({ rupees: 83, maxRupees: 200 });
+    loadEquipment(game);
+    await game.frames(2);
+    const positions = fieldPlates(game, assert, "09:30");
+    assert.ok(game.ui.tree().every((root) => root.underGameHud !== true));
+    game.setGamePaused(true);
+    await game.frames(1);
+    assert.equal(game.ui.nodes("hud").length, 0);
+    game.setState({ mode: "paused" });
+    await game.frames(10);
+    assert.equal(game.ui.nodes("hud").length, 0);
+    game.setGamePaused(false).setState({ mode: "play" });
+    await game.frames(2);
+    assert.deepEqual(fieldPlates(game, assert, "09:30"), positions);
+    assert.equal(game.faults.length, 0);
+  },
+
+  "the underlay clears before a menu capture and recovers if the game ignores the press": async (game, assert) => {
+    game.grant("input.read").enterMap("test-field", { age: "adult", timeOfDay: 9.5 });
+    game.setPlayer({ rupees: 83, maxRupees: 200 });
+    loadEquipment(game);
+    await game.frames(2);
+    const positions = fieldPlates(game, assert, "09:30");
+    for (const button of ["plus", "minus"] as const) {
+      game.input.setPad({ buttons: { [button]: true } });
+      await game.frames(1);
+      if (game.hasFeature("ui.hud.underGameHud")) expectNoPlates(game, assert, "before the pause manager changes");
+      assert.equal(game.input.gameReads.buttons[button], true, "the native menu still gets the press");
+      assert.equal(
+        game.ui.nodes("hud").some((node) => node.kind === "Icon"),
+        !game.hasFeature("ui.hud.underGameHud"),
+      );
+      await game.frames(2);
+      assert.deepEqual(fieldPlates(game, assert, "09:30"), positions);
+      assert.ok(game.ui.nodes("hud").some((node) => node.kind === "Icon"));
+      game.input.setPad({ buttons: { [button]: false } });
+      await game.frames(1);
+    }
+    assert.equal(game.faults.length, 0);
+  },
+
+  "a brief pause can end before the mode changes without duplicating HUD elements": async (game, assert) => {
+    game.enterMap("test-field", { age: "adult", timeOfDay: 9.5 }).setPlayer({ rupees: 83, maxRupees: 200 });
+    loadEquipment(game);
+    await game.frames(2);
+    const positions = fieldPlates(game, assert, "09:30");
+    const initialRoots = game.ui.tree().length;
+    for (let i = 0; i < 3; i++) {
+      game.setGamePaused(true);
+      await game.frames(1);
+      expectNoPlates(game, assert, "quick pause");
+      game.setGamePaused(false);
+      await game.frames(1);
+      assert.deepEqual(fieldPlates(game, assert, "09:30"), positions);
+      assert.equal(game.ui.tree().length, initialRoots);
+    }
+    assert.equal(game.faults.length, 0);
+  },
+
+  "older builds can still hide and restore the HUD using the game mode alone": async (game, assert) => {
+    game.removeFeature("game.paused");
+    game.enterMap("test-field", { age: "adult", timeOfDay: 9.5 }).setPlayer({ rupees: 83, maxRupees: 200 });
+    loadEquipment(game);
+    await game.frames(2);
+    const positions = fieldPlates(game, assert, "09:30");
+    game.setState({ mode: "paused" });
+    await game.frames(2);
+    expectNoPlates(game, assert, "mode-only pause");
+    assert.ok(!game.ui.nodes("hud").some((node) => node.kind === "Icon"));
+    game.setState({ mode: "play" });
+    await game.frames(2);
+    assert.deepEqual(fieldPlates(game, assert, "09:30"), positions);
+    assert.equal(game.faults.length, 0);
   },
 
   "the clock stays above the wallet after pausing or toggling the wallet at 21:9": async (game, assert) => {

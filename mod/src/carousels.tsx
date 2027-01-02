@@ -9,7 +9,7 @@ import { Box, Icon, Pressable, Text, Window, mount, notify, styles, useState } f
 import type { EquipmentSlot, Subscription } from "longshot";
 import type { Mounted, StyleRef } from "longshot/ui";
 import { dpadOverride } from "./dpad-hud.ts";
-import { inHall } from "./hud-layout.ts";
+import { hudInPlay, inHall } from "./hud-layout.ts";
 
 import {
   ARMOR,
@@ -465,7 +465,7 @@ export function openCarousel(kind: Carousel) {
     close();
     return;
   }
-  if (game.mode !== "play" || game.loading || game.map === null) {
+  if (!hudInPlay(game) || game.map === null) {
     notify("Open the carousel during gameplay.");
     return;
   }
@@ -491,11 +491,7 @@ export function openCarousel(kind: Carousel) {
     const now = state();
     if (
       active?.window === window &&
-      (now.mode !== "play" ||
-        now.loading ||
-        now.map !== game.map ||
-        now.age !== game.age ||
-        !settings.get(spec.setting))
+      (!hudInPlay(now) || now.map !== game.map || now.age !== game.age || !settings.get(spec.setting))
     )
       close();
   });
@@ -513,4 +509,5 @@ export function registerCarousels() {
   permissions.changed.on(({ permission, granted }) => {
     if (!granted && (permission === "ui.window" || permission === "items.read" || permission === "ui.hud")) close();
   });
+  return close;
 }

@@ -12,7 +12,9 @@ import { assignArmoryRanged, EquipmentIcon, hasSlingshot, readNativeShortcut, sn
 import type { Group, GroupId, ShortcutChoice, ShortcutGroup } from "./carousels.tsx";
 import { armoryBoots, LEGACY_HUD_MARGIN, supportsDpadHud, useShortcutPosition } from "./dpad-hud.ts";
 import { DEFAULT_TUNIC, HOVER_BOOTS, SLINGSHOT, eligibleAge, readArmoryBoots, readEquipment } from "./equipment.ts";
-import { inHall } from "./hud-layout.ts";
+import { hudInPlay } from "./hud-layout.ts";
+import type { HudPhase } from "./hud-layout.ts";
+import { UNDER_GAME_HUD } from "./plate.ts";
 
 const { Box, ButtonPrompt, Text, mount, styles, useGame, useSetting } = ui;
 const CARD_SIZE = 78;
@@ -48,6 +50,16 @@ type ShortcutChoices = Record<ShortcutGroup, string | null>;
 type IdleItems = Partial<Record<keyof typeof SLOTS, string>>;
 const NO_IDLE_ITEMS: IdleItems = {};
 
+type IdleView = {
+  position: ReturnType<typeof useShortcutPosition>;
+  boots: ReturnType<typeof readArmoryBoots>;
+  sword: string | null;
+  shield: string | null;
+  tunic: string | null;
+  choices: ShortcutChoices;
+  available: IdleItems;
+};
+
 const s = styles({
   hud: {
     size: { width: 332, height: HUD_HEIGHT },
@@ -57,6 +69,9 @@ const s = styles({
     inset: { left: SLOT_CENTER_X - CARD_SIZE / 2, top: SLOT_CENTER_Y - CARD_SIZE / 2 },
     size: { width: CARD_SIZE, height: CARD_SIZE },
     transition: { translate: MOTION, scale: MOTION },
+  },
+  // Enter scale multiplies the target. Only a freshly opened, expanded slot should grow.
+  opening: {
     enter: { scale: IDLE_SCALE, ...MOTION },
   },
   card: {
@@ -129,15 +144,7 @@ function GearStack({
   const step = dx < 0 ? Math.min(STACK_STEP, leftStackSpace / Math.max(1, items.length - 1)) : STACK_STEP;
   const idleActor = equipped ?? available ?? null;
   return (
-    <Box
-      style={[
-        s.slot,
-        {
-          translate: { x, y },
-          scale,
-        },
-      ]}
-    >
+    <Box style={[s.slot, expanded && s.opening, { translate: { x, y }, scale }]}>
       {expanded && group
         ? Array.from({ length: single ? Number(items.length > 0) : items.length }, (_, index) => {
             // Paint the furthest choice first so the current card covers the rest.
@@ -170,10 +177,12 @@ function GearStack({
 }
 
 function ArmoryHud({
+  phase,
   selection,
   readShortcuts,
   readIdleItems,
 }: {
+  phase: HudPhase;
   selection: ArmorySelection | null;
   readShortcuts(refresh?: boolean): ShortcutChoices;
   readIdleItems(): IdleItems;
@@ -181,11 +190,16 @@ function ArmoryHud({
   const [showWhileIdle] = useSetting("hyrule_armory");
   const [showEmptySlots] = useSetting("armory_unequip_slots");
   const [showBoots] = useSetting("boots_carousel");
-  const hidden = useGame(() => inHall(state().map));
-  const visible = !hidden && (showWhileIdle || selection !== null);
-  const { x: dpadX, y: anchorY, height } = useShortcutPosition(armoryBoots, visible);
+  // The menu still updates equipment flags. Keep the last field position and
+  // inventory for data that the game stops exposing while Link is paused.
+  const idle = ui.useRef<IdleView | null>(null);
+  const menu = phase === "menu" && showWhileIdle ? idle.current : null;
+  const playing = phase === "play" && (showWhileIdle || selection !== null);
+  const visible = playing || menu !== null;
+  const position = useShortcutPosition(armoryBoots, playing);
+  const { x: dpadX, y: anchorY, height } = menu?.position ?? position;
   const boots = useGame(
-    () => (showBoots && visible ? readArmoryBoots() : []),
+    () => (showBoots && visible ? readArmoryBoots(menu?.boots) : []),
     (a, b) => a.length === b.length && a.every((pair, i) => pair.actor === b[i]?.actor && pair.worn === b[i]?.worn),
   );
   const device = useGame(() =>
@@ -194,25 +208,27 @@ function ArmoryHud({
       : "xbox",
   );
   const idleGear = visible && selection === null && has("game.flags.text");
-  const sword = useGame(() => (idleGear ? readEquipment("EquipWeapon") : null));
-  const shield = useGame(() => (idleGear ? readEquipment("EquipShield") : null));
-  const tunic = useGame(() => (idleGear ? readEquipment("EquipArmor") : null));
-  const { ranged, magic } = useGame(
-    () => readShortcuts(!hidden && showWhileIdle),
+  const sword = useGame(() => (idleGear ? readEquipment("EquipWeapon", !!menu) : null)) ?? menu?.sword ?? null;
+  const shield = useGame(() => (idleGear ? readEquipment("EquipShield", !!menu) : null)) ?? menu?.shield ?? null;
+  const tunic = useGame(() => (idleGear ? readEquipment("EquipArmor", !!menu) : null)) ?? menu?.tunic ?? null;
+  const choices = useGame(
+    () => menu?.choices ?? readShortcuts(playing && showWhileIdle),
     (a, b) => a.ranged === b.ranged && a.magic === b.magic,
   );
   const equipped = {
-    magic,
+    magic: choices.magic,
     shields: shield === "" && !showEmptySlots ? null : shield,
     swords: sword === "" && !showEmptySlots ? null : sword,
-    ranged,
+    ranged: choices.ranged,
     armor: tunic === "" ? DEFAULT_TUNIC : tunic,
   };
   const available = useGame(
-    () =>
-      !selection && visible && Object.values(equipped).some((actor) => actor === null)
+    () => {
+      if (menu) return menu.available;
+      return !selection && playing && Object.values(equipped).some((actor) => actor === null)
         ? readIdleItems()
-        : NO_IDLE_ITEMS,
+        : NO_IDLE_ITEMS;
+    },
     (a, b) =>
       a.swords === b.swords &&
       a.shields === b.shields &&
@@ -220,14 +236,20 @@ function ArmoryHud({
       a.ranged === b.ranged &&
       a.magic === b.magic,
   );
-  if (!visible) return null;
+  if (!visible) {
+    if (phase === "hidden" || !showWhileIdle) idle.current = null;
+    return null;
+  }
   if (
     !selection &&
     !boots.length &&
     Object.values(equipped).every((actor) => actor === null) &&
     !Object.keys(available).length
-  )
+  ) {
+    idle.current = null;
     return null;
+  }
+  if (playing && !selection) idle.current = { position, boots, sword, shield, tunic, choices, available };
 
   const x = dpadX - SLOT_CENTER_X - (supportsDpadHud ? 0 : LEGACY_HUD_MARGIN);
   const y =
@@ -271,7 +293,14 @@ function ArmoryHud({
         const left = actor === HOVER_BOOTS;
         const binding = selection?.bootBindings.find((candidate) => candidate.actor === actor);
         return (
-          <Box key={actor} style={[s.slot, { translate: { x: left ? -pitch : pitch, y: centerY - pitch }, scale }]}>
+          <Box
+            key={actor}
+            style={[
+              s.slot,
+              expanded && s.opening,
+              { translate: { x: left ? -pitch : pitch, y: centerY - pitch }, scale },
+            ]}
+          >
             <Box style={[s.card, worn ? s.selected : s.inactive]}>
               <EquipmentIcon actor={actor} style={s.icon} />
             </Box>
@@ -344,25 +373,44 @@ export function mountArmoryHud() {
     idleInventory = { age: game.age, map: game.map, nextRead: time + INVENTORY_REFRESH_MS, items };
     return items;
   }
-  const hud = mount(<ArmoryHud selection={null} readShortcuts={readIdleShortcuts} readIdleItems={readIdleItems} />, {
+  let phase: HudPhase = "hidden";
+  let selection: ArmorySelection | null = null;
+  const panel = () => (
+    <ArmoryHud phase={phase} selection={selection} readShortcuts={readIdleShortcuts} readIdleItems={readIdleItems} />
+  );
+  const placement: ui.MountOptions = {
     surface: "hud",
     ...(supportsDpadHud
       ? { stack: false }
-      : { id: "armory", title: "Hyrule Armory", region: "left" as const, margin: LEGACY_HUD_MARGIN }),
+      : { id: "armory", title: "Hyrule Armory", region: "left", margin: LEGACY_HUD_MARGIN }),
     hideWithGame: true,
-  });
+    ...(UNDER_GAME_HUD ? { underGameHud: true } : {}),
+  };
+  const hud = mount(panel(), placement);
   return {
     readShortcuts,
     remember,
+    setPhase(next: HudPhase) {
+      if (next === phase) return;
+      if (next === "play" && (phase === "menu" || phase === "capture")) armoryBoots.resume();
+      if (next === "menu" || next === "hidden") selection = null;
+      phase = next;
+      hud.update(panel());
+    },
+    get underMenu() {
+      return phase === "menu" || phase === "capture";
+    },
     equipRanged() {
       const game = state();
-      if (game.mode !== "play" || game.loading || game.age === null || inHall(game.map)) return false;
+      if (!hudInPlay(game) || game.age === null) return false;
       const actor = game.age === "child" ? SLINGSHOT : (readShortcuts().ranged ?? "Item_Arrow_Normal");
       if (!assignArmoryRanged(actor)) return false;
       remember({ group: "ranged", actor });
       return true;
     },
-    show: (selection: ArmorySelection | null) =>
-      hud.update(<ArmoryHud selection={selection} readShortcuts={readIdleShortcuts} readIdleItems={readIdleItems} />),
+    show(next: ArmorySelection | null) {
+      selection = next;
+      hud.update(panel());
+    },
   };
 }
